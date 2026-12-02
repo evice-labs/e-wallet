@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/wallez.png" alt="WALLEZ Logo" width="160" />
+  <img src="qml/assets/wallez.png" alt="WALLEZ Logo" width="160" />
 </p>
 
 <p align="center">
@@ -107,12 +107,6 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
 
 ```
 e-wallet-ui/
-├── assets/
-│   ├── wallez.png                  # Official WALLEZ 256x256 application icon
-│   ├── sailBerth.jpg               # Lockscreen split-card visual asset
-│   ├── sailBroad.jpg               # Onboarding split-card visual asset
-│   └── icons/                      # Source asset repository
-│       └── Refresh.png             # Refresh icon
 ├── metadata.json                   # Basecamp module manifest (type: ui_qml)
 ├── flake.nix                       # Nix flake packaging (mkLogosQmlModule)
 ├── flake.lock                      # Pinned Nix lockfile
@@ -120,6 +114,7 @@ e-wallet-ui/
 ├── qml/
 │   ├── Main.qml                    # Bento Grid + Responsive Breakpoint + Adaptive Scrollbar
 │   ├── assets/
+│   │   ├── wallez.png              # Official WALLEZ 256x256 module icon
 │   │   ├── sailBerth.jpg           # Bundled lockscreen split-card visual asset
 │   │   ├── sailBroad.jpg           # Bundled onboarding split-card visual asset
 │   │   └── icons/

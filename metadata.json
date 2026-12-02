@@ -1,13 +1,13 @@
 {
   "name": "e_wallet_ui",
   "display_name": "Wallez",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "type": "ui_qml",
   "interface": "universal",
   "category": "wallet",
   "description": "Your gateway wallet into the Logos Ecosystem.",
   "view": "qml/Main.qml",
-  "icon": "assets/wallez.png",
+  "icon": "qml/assets/wallez.png",
   "dependencies": ["e_wallet_core"],
   "nix": {
     "packages": {

@@ -2,6 +2,12 @@
 
 All notable changes to the Wallez UI Module are documented in this file.
 
+## [v0.3.1] - 2026-12-02
+
+### LGX Package Integrity Fix
+- **Module Icon Packaging (`metadata.json`, `qml/assets/wallez.png`, `.github/workflows/ci-linux.yml`):** Relocated the packaged module icon from top-level `assets/wallez.png` to `qml/assets/wallez.png` (and removed the redundant top-level `assets/` directory) so the platform variant does not emit a top-level `assets/` directory that collides with the reserved LGX root `assets/` directory (`assets/icon.png`, `assets/lidl/`) during Basecamp `package_manager` post-extraction manifest hash verification.
+- **Module Version:** Bumped `metadata.json` to `0.3.1`.
+
 ## [v0.3.0] - 2026-11-28
 
 ### LEZ Testnet 0.4 & Core Module v0.3.0 Alignment
