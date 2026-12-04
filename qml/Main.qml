@@ -23,7 +23,7 @@ Rectangle {
         bridge: bridge
         onBalanceChanged: (accountId, oldBalance, newBalance) => {
             if (typeof ledgerView !== "undefined" && ledgerView) {
-                ledgerView.markAccountPendingTransactionsConfirmed(accountId);
+                ledgerView.markAccountPendingTransactionsConfirmed(accountId, undefined, newBalance > oldBalance);
                 ledgerView.reconcilePendingTransactions();
             }
             txDetailModal.markConfirmed();
@@ -59,6 +59,10 @@ Rectangle {
         interval: 15 * 60 * 1000
         running: bridge.isInitialized && !bridge.isLocked
         onTriggered: bridge.invoke("lockWallet", [])
+    }
+
+    Component.onDestruction: {
+        idleTimer.stop();
     }
 
     MouseArea {
@@ -233,7 +237,12 @@ Rectangle {
                             Layout.preferredWidth: dashboardContainer.isNarrow ? -1 : 1
                             bridge: bridge
                             accountStore: accountStore
-                            onOpenTxDetailModal: txData => txDetailModal.inspect(txData)
+                            onOpenTxDetailModal: txData => {
+                                txDetailModal.inspect(txData);
+                                if (txData && !ledgerView.isL1BridgeTx(txData) && !/^Block #\d+$/.test(String(txData.block || ""))) {
+                                    ledgerView.reconcilePendingTransactions();
+                                }
+                            }
                             onTxStatusUpdated: (txHash, block, isPending, isFailed) => txDetailModal.updateStatus(txHash, block, isPending, isFailed)
                         }
                     }

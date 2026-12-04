@@ -23,7 +23,11 @@ ModalOverlay {
     function markConfirmed() {
         if (visible && txData) {
             var m = Object.assign({}, txData);
-            if (!m.block || !String(m.block).startsWith("Block #")) {
+            var isBridge = String(m.status || "").toLowerCase() === "channel bridge" || String(m.route || "").toLowerCase().indexOf("logos l1") !== -1;
+            if (isBridge) {
+                m.block = "L1 Finalized";
+                m.detail = "L1 → LEZ Deposit";
+            } else if (!m.block || !String(m.block).startsWith("Block #")) {
                 m.block = "Block #...";
             }
             m.isPending = false;
@@ -624,14 +628,24 @@ ModalOverlay {
                     Text {
                         text: {
                             if (!txData)
-                                return "Block #...";
+                                return "Confirmed (Syncing Height...)";
                             var bStr = String(txData.block || "");
                             if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || txData.isFailed === true) {
                                 return "Drop from mempool";
                             }
+                            if (bStr === "L1 Submitted") {
+                                return "Block #L1 Submitted";
+                            }
+                            var isBridge = String(txData.status || "").toLowerCase() === "channel bridge" || String(txData.route || "").toLowerCase().indexOf("logos l1") !== -1;
+                            if (bStr === "L1 Finalized" || bStr === "L1 Finalized (LEZ Credited)") {
+                                return "L1 Finalized";
+                            }
                             var isPending = (txData.block === "Pending" || txData.block === "Pending Block" || txData.block === "Sequencer Pending" || txData.isPending === true);
                             if (isPending) {
                                 return "Sequencer Pending";
+                            }
+                            if (bStr === "Block #...") {
+                                return isBridge ? "L1 Finalized" : "Confirmed (Syncing Height...)";
                             }
                             if (bStr.startsWith("Block #")) {
                                 return bStr;
@@ -639,7 +653,7 @@ ModalOverlay {
                             if (bStr && bStr !== "-" && bStr !== "Sequencer Confirmed") {
                                 return "Block #" + bStr;
                             }
-                            return "Block #...";
+                            return isBridge ? "L1 Finalized" : "Confirmed (Syncing Height...)";
                         }
                         color: {
                             if (!txData)
