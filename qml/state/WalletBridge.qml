@@ -4,9 +4,17 @@ import QtCore
 Item {
     id: bridge
 
-    readonly property bool isHostAvailable: typeof logos !== "undefined" && typeof logos.callModule === "function"
-    property bool isInitialized: false
+    Settings {
+        id: bridgeCache
+        category: "LogosEWalletBridgeState"
+        property bool hadWallet: false
+    }
+
+    readonly property bool isAsyncHostAvailable: typeof logos !== "undefined" && typeof logos.callModuleAsync === "function"
+    readonly property bool isHostAvailable: typeof logos !== "undefined" && (typeof logos.callModuleAsync === "function" || typeof logos.callModule === "function")
+    property bool isInitialized: bridgeCache.hadWallet
     property bool isLocked: true
+    property bool _destroyed: false
 
     // Ephemeral internal session handle; invalidated on backend restart or lock
     property string activeSessionId: ""
@@ -27,6 +35,10 @@ Item {
 
     Component.onCompleted: {
         checkStatus();
+    }
+
+    Component.onDestruction: {
+        bridge._destroyed = true;
     }
 
     function checkStatus() {
@@ -63,6 +75,7 @@ Item {
                     if (!walletExists) {
                         console.log("[WalletBridge] Core Module reports no existing keystore. Presenting onboarding screen.");
                         bridge.isInitialized = false;
+                        bridgeCache.hadWallet = false;
                         bridge.isLocked = true;
                         bridge.walletStateChanged();
                         return;
@@ -81,11 +94,13 @@ Item {
                             if (isLockedKeystore) {
                                 console.log("[WalletBridge] Persistent encrypted wallet detected on disk. Presenting lock screen.");
                                 bridge.isInitialized = true;
+                                bridgeCache.hadWallet = true;
                                 bridge.isLocked = true;
                                 bridge.walletStateChanged();
                             } else {
                                 console.error("[WalletBridge] initEngine failed:", JSON.stringify(initRes));
                                 bridge.isInitialized = false;
+                                bridgeCache.hadWallet = false;
                                 bridge.isLocked = true;
                                 bridge.walletStateChanged();
                             }
@@ -102,6 +117,7 @@ Item {
                 var isInit = (res.wallet_initialized !== undefined) ? !!res.wallet_initialized : (res.initialized !== undefined ? !!res.initialized : false);
                 var isLock = (res.wallet_locked !== undefined) ? !!res.wallet_locked : (res.locked !== undefined ? !!res.locked : true);
                 bridge.isInitialized = isInit;
+                bridgeCache.hadWallet = isInit;
                 bridge.isLocked = isLock;
                 if (res.network) {
                     bridge.currentNetwork = res.network;
@@ -113,6 +129,11 @@ Item {
                 } else {
                     bridge.walletStateChanged();
                 }
+            } else {
+                bridge.isInitialized = false;
+                bridgeCache.hadWallet = false;
+                bridge.isLocked = true;
+                bridge.walletStateChanged();
             }
         });
     }
@@ -169,7 +190,50 @@ Item {
         return parsed;
     }
 
-    // Primary Dispatch Method
+    function _callRaw(method, args, onDone, timeoutMs) {
+        var safeArgs = args || [];
+        if (isAsyncHostAvailable) {
+            logos.callModuleAsync("e_wallet_core", method, safeArgs, function (rawResult) {
+                if (bridge._destroyed)
+                    return;
+                if (onDone)
+                    onDone(rawResult);
+            }, timeoutMs || 30000);
+            return;
+        }
+        var syncResult = logos.callModule("e_wallet_core", method, safeArgs);
+        if (!bridge._destroyed && onDone)
+            onDone(syncResult);
+    }
+
+    function _finalizeInvoke(method, parsed, callback) {
+        if (bridge._destroyed)
+            return;
+        if (parsed && parsed.ok === false) {
+            bridge.errorOccurred(method, parsed.error || "Unknown engine error");
+        } else if (parsed && parsed.ok === true) {
+            // Synchronize core lifecycle state upon successful key management operations
+            if (method === "restoreWallet" || method === "unlockWallet") {
+                bridge.isInitialized = true;
+                bridgeCache.hadWallet = true;
+                bridge.isLocked = false;
+                bridge.ensureActiveSession(function () {
+                    if (!bridge._destroyed)
+                        bridge.walletStateChanged();
+                });
+            } else if (method === "createWallet") {
+                bridgeCache.hadWallet = true;
+            } else if (method === "lockWallet") {
+                bridge.isLocked = true;
+                bridge.activeSessionId = "";
+                bridge.walletStateChanged();
+            }
+        }
+        if (callback)
+            callback(parsed);
+    }
+
+    // Non-blocking Dispatch Method (uses logos.callModuleAsync when available)
     function invoke(method, args, callback) {
         if (!isHostAvailable) {
             var unavailableErr = {
@@ -183,76 +247,68 @@ Item {
         }
 
         try {
-            var rawResult = logos.callModule("e_wallet_core", method, args || []);
-            var parsed = parseJsonResult(rawResult);
+            _callRaw(method, args, function (rawResult) {
+                var parsed = parseJsonResult(rawResult);
 
-            // Cold-start fallback for unlockWallet:
-            // If the host process restarted, the in-memory engine handle is null (m_engine == nullptr).
-            // Calling unlockWallet directly will fail with "Wallet engine is not initialized".
-            // In that case, decrypt and initialize the engine via initEngine using the supplied master password.
-            if (method === "unlockWallet" && parsed && parsed.ok === false) {
-                var pass = (args && args.length > 0) ? String(args[0]) : "";
-                var initRaw = logos.callModule("e_wallet_core", "initEngine", [bridge.dataDir, pass]);
-                var initParsed = parseJsonResult(initRaw);
-
-                if (initParsed && initParsed.ok === true) {
-                    // CRITICAL: Now that m_engine is initialized with master password,
-                    // call unlockWallet to transition store.locked state to false in memory and on disk
-                    var unlockRaw = logos.callModule("e_wallet_core", "unlockWallet", [pass]);
-                    var unlockParsed = parseJsonResult(unlockRaw);
-                    if (unlockParsed && unlockParsed.ok === true) {
-                        parsed = unlockParsed;
-                    } else {
-                        parsed = {
-                            ok: true,
-                            message: "Keystore unlocked and engine initialized"
-                        };
-                    }
-                } else {
-                    parsed = {
-                        ok: false,
-                        error: "Incorrect master password or decryption failed"
-                    };
-                }
-            } else if (method === "restoreWallet" && parsed && parsed.ok === false) {
-                var newPass = (args && args.length > 1) ? String(args[1]) : "";
-                var mnem = (args && args.length > 0) ? String(args[0]) : "";
-                var initRawRest = logos.callModule("e_wallet_core", "initEngine", [bridge.dataDir, newPass]);
-                var initParsedRest = parseJsonResult(initRawRest);
-                if (initParsedRest && initParsedRest.ok === true) {
-                    var restRaw = logos.callModule("e_wallet_core", "restoreWallet", [mnem, newPass]);
-                    parsed = parseJsonResult(restRaw);
-                }
-            } else if (method === "createWallet" && parsed && parsed.ok === false) {
-                var createPass = (args && args.length > 0) ? String(args[0]) : "";
-                var initRawCreate = logos.callModule("e_wallet_core", "initEngine", [bridge.dataDir, createPass]);
-                var initParsedCreate = parseJsonResult(initRawCreate);
-                if (initParsedCreate && initParsedCreate.ok === true) {
-                    var createRaw = logos.callModule("e_wallet_core", "createWallet", [createPass]);
-                    parsed = parseJsonResult(createRaw);
-                }
-            }
-
-            if (parsed && parsed.ok === false) {
-                bridge.errorOccurred(method, parsed.error || "Unknown engine error");
-            } else if (parsed && parsed.ok === true) {
-                // Synchronize core lifecycle state upon successful key management operations
-                if (method === "restoreWallet" || method === "unlockWallet") {
-                    bridge.isInitialized = true;
-                    bridge.isLocked = false;
-                    bridge.ensureActiveSession(function () {
-                        bridge.walletStateChanged();
+                // Cold-start fallback when the host process restarted (m_engine == nullptr).
+                if (method === "unlockWallet" && parsed && parsed.ok === false) {
+                    var pass = (args && args.length > 0) ? String(args[0]) : "";
+                    _callRaw("initEngine", [bridge.dataDir, pass], function (initRaw) {
+                        var initParsed = parseJsonResult(initRaw);
+                        if (initParsed && initParsed.ok === true) {
+                            _callRaw("unlockWallet", [pass], function (unlockRaw) {
+                                var unlockParsed = parseJsonResult(unlockRaw);
+                                if (!unlockParsed || unlockParsed.ok !== true) {
+                                    unlockParsed = {
+                                        ok: true,
+                                        message: "Keystore unlocked and engine initialized"
+                                    };
+                                }
+                                _finalizeInvoke(method, unlockParsed, callback);
+                            });
+                        } else {
+                            _finalizeInvoke(method, {
+                                ok: false,
+                                error: "Incorrect master password or decryption failed"
+                            }, callback);
+                        }
                     });
-                } else if (method === "lockWallet") {
-                    bridge.isLocked = true;
-                    bridge.activeSessionId = "";
-                    bridge.walletStateChanged();
+                    return;
                 }
-            }
 
-            if (callback)
-                callback(parsed);
-            return parsed;
+                if (method === "restoreWallet" && parsed && parsed.ok === false) {
+                    var newPass = (args && args.length > 1) ? String(args[1]) : "";
+                    var mnem = (args && args.length > 0) ? String(args[0]) : "";
+                    _callRaw("initEngine", [bridge.dataDir, newPass], function (initRawRest) {
+                        var initParsedRest = parseJsonResult(initRawRest);
+                        if (initParsedRest && initParsedRest.ok === true) {
+                            _callRaw("restoreWallet", [mnem, newPass], function (restRaw) {
+                                _finalizeInvoke(method, parseJsonResult(restRaw), callback);
+                            });
+                        } else {
+                            _finalizeInvoke(method, parsed, callback);
+                        }
+                    });
+                    return;
+                }
+
+                if (method === "createWallet" && parsed && parsed.ok === false) {
+                    var createPass = (args && args.length > 0) ? String(args[0]) : "";
+                    _callRaw("initEngine", [bridge.dataDir, createPass], function (initRawCreate) {
+                        var initParsedCreate = parseJsonResult(initRawCreate);
+                        if (initParsedCreate && initParsedCreate.ok === true) {
+                            _callRaw("createWallet", [createPass], function (createRaw) {
+                                _finalizeInvoke(method, parseJsonResult(createRaw), callback);
+                            });
+                        } else {
+                            _finalizeInvoke(method, parsed, callback);
+                        }
+                    });
+                    return;
+                }
+
+                _finalizeInvoke(method, parsed, callback);
+            });
         } catch (err) {
             var errStr = String(err);
             bridge.errorOccurred(method, errStr);

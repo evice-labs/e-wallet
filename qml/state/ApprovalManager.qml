@@ -55,7 +55,7 @@ Item {
 
     Timer {
         id: approvalWatcherTimer
-        interval: 1000
+        interval: 2500
         repeat: true
         running: manager.bridge && manager.bridge.isInitialized && !manager.bridge.isLocked
         onTriggered: {
@@ -353,26 +353,6 @@ Item {
     }
 
     Timer {
-        id: postApprovalRefreshTimer
-        interval: 4000
-        repeat: true
-        property int tickCount: 0
-        onTriggered: {
-            tickCount++;
-            if (manager.accountStore) {
-                manager.accountStore.refreshAccounts();
-            }
-            if (manager.ledgerViewRef && typeof manager.ledgerViewRef.reconcilePendingTransactions === "function") {
-                manager.ledgerViewRef.reconcilePendingTransactions();
-            }
-            if (tickCount >= 3) {
-                stop();
-                tickCount = 0;
-            }
-        }
-    }
-
-    Timer {
         id: approvalTxPollTimer
         interval: 500
         repeat: true
@@ -425,8 +405,11 @@ Item {
         if (accountStore) {
             accountStore.refreshAccounts();
         }
-        postApprovalRefreshTimer.tickCount = 0;
-        postApprovalRefreshTimer.restart();
+    }
+
+    Component.onDestruction: {
+        approvalWatcherTimer.stop();
+        approvalTxPollTimer.stop();
     }
 
     function approve(reqId) {
