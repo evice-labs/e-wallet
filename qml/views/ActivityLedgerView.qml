@@ -65,6 +65,15 @@ Card {
                 it.receiver = it.name;
                 changed = true;
             }
+            if (isL1BridgeTx(it) && (it.block === "Block #..." || it.block === "L1 Finalized (LEZ Credited)")) {
+                it.block = "L1 Finalized";
+                it.isPending = false;
+                it.detail = "L1 → LEZ Deposit";
+                changed = true;
+            } else if (it.block === "L1 Submitted" && it.isPending !== true) {
+                it.isPending = true;
+                changed = true;
+            }
             list.push(it);
         }
         if (changed) {
@@ -79,6 +88,11 @@ Card {
         if (hasPendingTransactions()) {
             reconciliationTimer.start();
         }
+    }
+
+    Component.onDestruction: {
+        reconciliationTimer.stop();
+        relativeTimeTimer.stop();
     }
 
     Connections {
@@ -237,7 +251,7 @@ Card {
         var defaultGasUsed = isIncoming ? "0 (Paid by Sender)" : gasCalc.formatGasResult(gasCalc.gasPublicNative, gasCalc.storPublicNative, gasCalc.limitStandard).displayStr;
         var defaultGasLimit = isIncoming ? "0" : "10,000,000";
 
-        var isPend = (block === "Pending" || block === "Pending Block" || block === "Sequencer Pending");
+        var isPend = (block === "Pending" || block === "Pending Block" || block === "Sequencer Pending" || block === "L1 Submitted");
         var item = {
             name: name || "Transaction",
             status: status || "Public",
@@ -279,7 +293,16 @@ Card {
         }
     }
 
-    function markAccountPendingTransactionsConfirmed(accId, confirmedBlock) {
+    function isL1BridgeTx(item) {
+        if (!item)
+            return false;
+        var st = String(item.status || "").toLowerCase();
+        var rt = String(item.route || "").toLowerCase();
+        var bStr = String(item.block || "");
+        return st === "channel bridge" || rt.indexOf("logos l1") !== -1 || bStr === "L1 Submitted";
+    }
+
+    function markAccountPendingTransactionsConfirmed(accId, confirmedBlock, isBalanceIncrease) {
         if (!accId)
             return;
         var cleanAccId = accId.replace(/^public\//i, "").replace(/^private\//i, "");
@@ -288,11 +311,19 @@ Card {
         for (var i = 0; i < rawTransactions.length; i++) {
             var item = Object.assign({}, rawTransactions[i]);
             var itemAccId = (item.accountId || "").replace(/^public\//i, "").replace(/^private\//i, "");
-            var isPending = (item.block === "Pending" || item.block === "Pending Block" || item.block === "Sequencer Pending" || item.block === "Block #..." || item.isPending === true);
+            var isBridge = isL1BridgeTx(item);
+            if (isBridge && isBalanceIncrease === false) {
+                updated.push(item);
+                continue;
+            }
+            var isPending = (item.isPending === true || item.block === "Pending" || item.block === "Pending Block" || item.block === "Sequencer Pending" || item.block === "L1 Submitted");
             if (isPending && (itemAccId === cleanAccId || itemAccId === "")) {
                 var hasRealBlock = (confirmedBlock !== undefined && confirmedBlock !== null && confirmedBlock !== "" && confirmedBlock !== "Block #...");
-                item.block = hasRealBlock ? confirmedBlock : "Block #...";
+                item.block = hasRealBlock ? confirmedBlock : (isBridge ? "L1 Finalized" : "Block #...");
                 item.isPending = false;
+                if (isBridge) {
+                    item.detail = "L1 → LEZ Deposit";
+                }
                 found = true;
                 if (item.txHash && item.txHash.length > 5 && item.txHash !== "Pending Confirmation") {
                     txStatusUpdated(item.txHash, item.block, false, false);
@@ -306,52 +337,6 @@ Card {
                 ledgerSettings.rawTransactionsJson = JSON.stringify(updated);
             } catch (e) {
                 console.warn("[ActivityLedger] Failed to save updated transactions to Settings:", e);
-            }
-        }
-    }
-
-    function hasPendingBridgeDeposit(accId) {
-        var cleanAcc = String(accId || "").replace(/^public\//i, "").replace(/^private\//i, "");
-        for (var i = 0; i < rawTransactions.length; i++) {
-            var tx = rawTransactions[i];
-            if (tx.status === "Channel Bridge") {
-                var itemAcc = String(tx.accountId || "").replace(/^public\//i, "").replace(/^private\//i, "");
-                if (itemAcc === cleanAcc || cleanAcc === "") {
-                    var isPending = (tx.isPending === true || tx.block === "Pending" || tx.block === "Pending Block" || tx.block === "Sequencer Pending");
-                    if (isPending)
-                        return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    function updateChannelBridgeTxHash(targetId, txHash) {
-        var cleanTarget = String(targetId || "").replace(/^public\//i, "").replace(/^private\//i, "");
-        var found = false;
-        var updated = [];
-        for (var i = 0; i < rawTransactions.length; i++) {
-            var item = Object.assign({}, rawTransactions[i]);
-            var cleanItemAccId = String(item.accountId || "").replace(/^public\//i, "").replace(/^private\//i, "");
-            var idMatch = (cleanItemAccId === cleanTarget || cleanTarget === "" || cleanItemAccId === "");
-            if (!found && item.status === "Channel Bridge" && idMatch && (item.txHash === "Pending Confirmation" || !item.txHash || item.txHash === "-")) {
-                if (txHash && txHash.length > 5 && txHash !== "Pending Confirmation") {
-                    item.txHash = txHash;
-                    found = true;
-                }
-            }
-            updated.push(item);
-        }
-        if (found) {
-            rawTransactions = updated;
-            try {
-                ledgerSettings.rawTransactionsJson = JSON.stringify(updated);
-            } catch (e) {
-                console.warn("[ActivityLedger] Failed to save updated txHash:", e);
-            }
-            if (hasPendingTransactions()) {
-                reconciliationTimer.start();
-                reconcilePendingTransactions();
             }
         }
     }
@@ -372,6 +357,8 @@ Card {
             var item = rawTransactions[i];
             if (!item)
                 continue;
+            if (isL1BridgeTx(item))
+                continue;
             if (!item.txHash || item.txHash.length !== 64 || item.txHash.indexOf("-") !== -1)
                 continue;
             var bStr = String(item.block || "");
@@ -383,15 +370,7 @@ Card {
     }
 
     function hasPendingTransactions() {
-        for (var i = 0; i < rawTransactions.length; i++) {
-            var item = rawTransactions[i];
-            if (!item)
-                continue;
-            var bStr = String(item.block || "");
-            if (item.isPending === true || bStr === "Pending" || bStr === "Pending Block" || bStr === "Sequencer Pending" || bStr === "Block #...")
-                return true;
-        }
-        return false;
+        return getPendingCandidates().length > 0;
     }
 
     function checkTransactionStatus(txHash, callback) {
@@ -445,10 +424,6 @@ Card {
         setTransactionStatus(txHash, "Drop from mempool", false, true);
     }
 
-    function markTxStalled(txHash) {
-        setTransactionStatus(txHash, "Stalled >10m", true, false);
-    }
-
     function reconcilePendingTransactions() {
         if (isReconciling)
             return;
@@ -473,16 +448,6 @@ Card {
 
             var cand = queue.shift();
             var txHash = cand.txHash;
-            var ts = Number(cand.timestamp) || 0;
-            if (!ts && cand.detailedTime) {
-                var dStr = String(cand.detailedTime).replace(" UTC", "Z").replace(" (Just now)", "");
-                var parsed = Date.parse(dStr);
-                if (!isNaN(parsed))
-                    ts = parsed;
-            }
-            var ageMs = ts > 0 ? (Date.now() - ts) : 0;
-            var candBlock = String(cand.block || "");
-            var wasAlreadyDropped = candBlock.indexOf("Drop") !== -1 || cand.isFailed === true;
 
             checkTransactionStatus(txHash, function (res) {
                 if (res && res.status === "confirmed" && (res.block_id !== undefined && res.block_id !== null)) {
@@ -493,11 +458,6 @@ Card {
                     var errStr = String(res.error);
                     if (errStr.indexOf("TransactionRejected") !== -1 || errStr.indexOf("DropFromMempool") !== -1 || errStr.indexOf("InvalidTransaction") !== -1) {
                         ledgerCard.markTxDropped(txHash);
-                    }
-                } else if (!wasAlreadyDropped && ageMs > 600000 && (!res || res.status === "pending" || !res.block_id)) {
-                    // Keep reconciling stalled transactions while surfacing a non-destructive delay indicator.
-                    if (candBlock !== "Stalled >10m") {
-                        ledgerCard.markTxStalled(txHash);
                     }
                 }
                 step();
@@ -688,9 +648,6 @@ Card {
                                             if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || modelData.isFailed === true) {
                                                 return "DROP FROM MEMPOOL";
                                             }
-                                            if (bStr === "Stalled >10m") {
-                                                return "STALLED >10M";
-                                            }
                                             if (modelData.isPending === true || bStr === "Pending" || bStr === "Pending Block" || bStr === "Sequencer Pending") {
                                                 return "PENDING";
                                             }
@@ -701,7 +658,7 @@ Card {
                                             if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || modelData.isFailed === true) {
                                                 return theme.statusDanger;
                                             }
-                                            if (modelData.isPending === true || bStr === "Stalled >10m" || bStr === "Pending" || bStr === "Pending Block" || bStr === "Sequencer Pending") {
+                                            if (modelData.isPending === true || bStr === "Pending" || bStr === "Pending Block" || bStr === "Sequencer Pending") {
                                                 return theme.accentOrange;
                                             }
                                             return ledgerCard.statusColor(modelData.status);

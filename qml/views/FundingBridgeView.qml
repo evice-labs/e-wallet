@@ -13,16 +13,11 @@ Card {
     property string activeAction: "mining" // "mining" | "bridge"
 
     readonly property bool isPrivateActive: accountStore.activeAccount ? (accountStore.activeAccount.is_private === true || accountStore.activeAccount.privacy === "private") : false
-    readonly property bool isBridgePending: {
-        if (!accountStore || !accountStore.activeAccount || !ledgerViewRef)
-            return false;
-        var _txs = ledgerViewRef.rawTransactions;
-        return ledgerViewRef.hasPendingBridgeDeposit(accountStore.activeAccount.account_id);
-    }
-    readonly property bool isBridgingOrPending: (bridgeCtrl && bridgeCtrl.isDepositing) || isBridgePending
+    readonly property bool isNodeOnline: bridgeCtrl !== null && bridgeCtrl.nodeOnline
+    readonly property bool isBridging: bridgeCtrl !== null && bridgeCtrl.isDepositing
 
-    onIsBridgingOrPendingChanged: {
-        if (!isBridgingOrPending) {
+    onIsBridgingChanged: {
+        if (!isBridging) {
             bridgeCard.activeAction = "mining";
         }
     }
@@ -32,31 +27,15 @@ Card {
 
     Connections {
         target: bridgeCtrl
-        function onDepositInitiated(amount, targetId) {
+        function onDepositSuccess(amount, txHash, channelId) {
             if (bridgeCard.ledgerViewRef) {
                 var acc = accountStore.activeAccount;
                 var label = acc ? (acc.label || acc.account_id) : "Public Account";
+                var targetId = acc ? acc.account_id : "";
                 var cleanedAmt = String(amount).replace(/,/g, "").trim();
                 var formattedAmt = accountStore ? accountStore.formatThousands(cleanedAmt) : cleanedAmt;
-                bridgeCard.ledgerViewRef.addActivity(label, "Channel Bridge", "Transfers", "+" + formattedAmt, "L1 → LEZ Deposit", true, "Pending Confirmation", "0 (Channel Inscription)", "Pending", "Logos L1 ➝ LEZ Channel", targetId, "0");
+                bridgeCard.ledgerViewRef.addActivity(label, "Channel Bridge", "Transfers", "+" + formattedAmt, "L1 → LEZ Deposit (Awaiting L1 Finality)", true, txHash || "L1 Submitted", "L1 Gas", "L1 Submitted", "Logos L1 ➝ LEZ Channel", targetId, "0");
             }
-        }
-        function onDepositSuccess(amount, txHash) {
-            if (bridgeCard.ledgerViewRef) {
-                var acc = accountStore.activeAccount;
-                var targetId = acc ? acc.account_id : "";
-                bridgeCard.ledgerViewRef.updateChannelBridgeTxHash(targetId, txHash);
-            }
-            resetActionTimer.restart();
-        }
-    }
-
-    Timer {
-        id: resetActionTimer
-        interval: 1800
-        repeat: false
-        onTriggered: {
-            bridgeCard.activeAction = "mining";
         }
     }
 
@@ -69,7 +48,7 @@ Card {
             Layout.fillWidth: true
             spacing: 10
 
-            // Panel 1: Miner Status & Telemetry
+            // Panel 1: L1 Node & Miner Status
             InsetPanel {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 64
@@ -81,23 +60,37 @@ Card {
                     spacing: 4
 
                     Text {
-                        text: "MINER STATUS & HASHRATE"
+                        text: "L1 NODE & MINER STATUS"
                         color: theme.textSecondary
                         font.family: theme.fontMono
                         font.pixelSize: theme.fontSizeTiny
                     }
 
                     Text {
-                        text: (bridgeCtrl && bridgeCtrl.isMining) ? (bridgeCtrl.hashrate + " H/s (ACTIVE)") : "OFFLINE"
-                        color: (bridgeCtrl && bridgeCtrl.isMining) ? theme.statusSuccess : theme.textMuted
+                        text: {
+                            if (!bridgeCard.isNodeOnline)
+                                return "L1 NODE OFFLINE";
+                            var tickets = bridgeCtrl ? bridgeCtrl.claimableTickets : 0;
+                            if (bridgeCtrl && bridgeCtrl.isMining)
+                                return tickets > 0 ? ("MINING (" + tickets + " TICKETS)") : "MINING ACTIVE";
+                            return tickets > 0 ? ("ONLINE (" + tickets + " TICKETS)") : "ONLINE (IDLE)";
+                        }
+                        color: {
+                            if (!bridgeCard.isNodeOnline)
+                                return theme.textMuted;
+                            if (bridgeCtrl && bridgeCtrl.isMining)
+                                return theme.statusSuccess;
+                            return theme.textPrimary;
+                        }
                         font.family: theme.fontFamily
                         font.pixelSize: theme.fontSizeBody + 2
                         font.weight: Font.Bold
+                        elide: Text.ElideRight
                     }
                 }
             }
 
-            // Panel 2: Unbridged Mined L1 Notes
+            // Panel 2: Bridgeable L1 Wallet Balance
             InsetPanel {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 64
@@ -109,7 +102,7 @@ Card {
                     spacing: 4
 
                     Text {
-                        text: "UNBRIDGED L1 MINED BALANCE"
+                        text: "L1 BRIDGEABLE BALANCE"
                         color: theme.accentOrange
                         font.family: theme.fontMono
                         font.pixelSize: theme.fontSizeTiny
@@ -121,6 +114,7 @@ Card {
                         font.family: theme.fontFamily
                         font.pixelSize: theme.fontSizeBody + 2
                         font.weight: Font.Bold
+                        elide: Text.ElideRight
                     }
                 }
             }
@@ -137,7 +131,20 @@ Card {
             Layout.fillWidth: true
             spacing: 10
 
+            Text {
+                visible: !!(bridgeCtrl && bridgeCtrl.statusMessage.length > 0)
+                Layout.fillWidth: true
+                text: bridgeCtrl ? bridgeCtrl.statusMessage : ""
+                color: (bridgeCtrl && bridgeCtrl.isSuccessStatus) ? theme.statusSuccess : theme.accentOrange
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fontSizeSmall
+                wrapMode: Text.WordWrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+            }
+
             Item {
+                visible: !(bridgeCtrl && bridgeCtrl.statusMessage.length > 0)
                 Layout.fillWidth: true
             }
 
@@ -148,10 +155,10 @@ Card {
 
                 TabButton {
                     id: miningSegment
-                    readonly property bool canMine: !bridgeCard.isPrivateActive && !bridgeCard.isBridgingOrPending
+                    readonly property bool canMine: bridgeCard.isNodeOnline && !bridgeCard.isPrivateActive && !bridgeCard.isBridging
                     customWidth: 112
                     text: (bridgeCtrl && bridgeCtrl.isMining) ? "Stop Mining" : (bridgeCard.isPrivateActive ? "Public Only" : "Start Mining")
-                    isActive: !bridgeCard.isBridgingOrPending && bridgeCard.activeAction === "mining"
+                    isActive: !bridgeCard.isBridging && bridgeCard.activeAction === "mining"
                     isDestructive: (bridgeCtrl && bridgeCtrl.isMining) && miningSegment.isActive
                     isMuted: bridgeCard.isPrivateActive && !(bridgeCtrl && bridgeCtrl.isMining)
                     inactiveTextColor: bridgeCard.isPrivateActive ? theme.accentOrange : "transparent"
@@ -160,14 +167,21 @@ Card {
                     onClicked: {
                         if (bridgeCard.isPrivateActive && (!bridgeCtrl || !bridgeCtrl.isMining)) {
                             if (bridgeCtrl) {
-                                bridgeCtrl.statusMessage = "Notice: EmPoWer Mining only supports Public accounts. Switch to a Public account to mine.";
+                                bridgeCtrl.statusMessage = "Public account required";
                                 bridgeCtrl.isSuccessStatus = false;
                             }
                             return;
                         }
-                        if (bridgeCard.isBridgingOrPending) {
+                        if (!bridgeCard.isNodeOnline && (!bridgeCtrl || !bridgeCtrl.isMining)) {
                             if (bridgeCtrl) {
-                                bridgeCtrl.statusMessage = "Notice: Deposit pending block confirmation. Please wait for sequencer confirmation before mining.";
+                                bridgeCtrl.statusMessage = "L1 node offline";
+                                bridgeCtrl.isSuccessStatus = false;
+                            }
+                            return;
+                        }
+                        if (bridgeCard.isBridging) {
+                            if (bridgeCtrl) {
+                                bridgeCtrl.statusMessage = "Bridge in progress";
                                 bridgeCtrl.isSuccessStatus = true;
                             }
                             return;
@@ -185,10 +199,10 @@ Card {
 
                 TabButton {
                     id: bridgeSegment
-                    readonly property bool canBridge: !bridge.isLocked && accountStore.activeAccount !== null && !bridgeCard.isPrivateActive && bridgeCtrl !== null && bridgeCtrl.hasUnbridgedTokens && !bridgeCard.isBridgingOrPending
+                    readonly property bool canBridge: !bridge.isLocked && accountStore.activeAccount !== null && !bridgeCard.isPrivateActive && bridgeCtrl !== null && bridgeCard.isNodeOnline && bridgeCtrl.hasUnbridgedTokens && !bridgeCard.isBridging
                     customWidth: 115
-                    text: bridgeCard.isBridgingOrPending ? "Bridging..." : (bridgeCard.isPrivateActive ? "Public Only" : "Bridge Tokens")
-                    isActive: bridgeCard.isBridgingOrPending || bridgeCard.activeAction === "bridge"
+                    text: bridgeCard.isBridging ? "Bridging..." : (bridgeCard.isPrivateActive ? "Public Only" : "Bridge Tokens")
+                    isActive: bridgeCard.isBridging || bridgeCard.activeAction === "bridge"
                     isMuted: bridgeCard.isPrivateActive
                     inactiveTextColor: bridgeCard.isPrivateActive ? theme.accentOrange : "transparent"
                     opacity: bridgeSegment.isActive ? 1.0 : (bridgeSegment.canBridge ? 1.0 : (bridgeCard.isPrivateActive ? 0.35 : 0.45))
@@ -196,12 +210,17 @@ Card {
                     onClicked: {
                         if (bridgeCard.isPrivateActive) {
                             if (bridgeCtrl) {
-                                bridgeCtrl.statusMessage = "Notice: L1 Channel Bridge only supports Public accounts. Switch to a Public account to bridge tokens.";
+                                bridgeCtrl.statusMessage = "Public account required";
                                 bridgeCtrl.isSuccessStatus = false;
                             }
-                        } else if (bridgeCard.isBridgingOrPending) {
+                        } else if (!bridgeCard.isNodeOnline) {
                             if (bridgeCtrl) {
-                                bridgeCtrl.statusMessage = "Notice: A previous bridge deposit is currently in the sequencer mempool awaiting block inclusion.";
+                                bridgeCtrl.statusMessage = "L1 node offline";
+                                bridgeCtrl.isSuccessStatus = false;
+                            }
+                        } else if (bridgeCard.isBridging) {
+                            if (bridgeCtrl) {
+                                bridgeCtrl.statusMessage = "Bridge in progress";
                                 bridgeCtrl.isSuccessStatus = true;
                             }
                         } else if (bridgeSegment.canBridge) {

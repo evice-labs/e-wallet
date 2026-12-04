@@ -7,24 +7,23 @@ Item {
     required property var accountStore
 
     property string nodeUrl: "http://127.0.0.1:8080"
+    property bool nodeOnline: false
     property bool isMining: false
-    property int hashrate: 0
+    property int claimableTickets: 0
     property string unbridgedRawBalance: "0"
     property string unbridgedL1Tokens: "0 LOGOS"
-    property int blocksMined: 0
     property string statusMessage: ""
     property bool isSuccessStatus: true
     property bool isDepositing: false
-    property bool nodeOnline: false
+    property bool _isCheckingStatus: false
 
     readonly property bool hasUnbridgedTokens: {
         var cleaned = String(unbridgedRawBalance).replace(/,/g, "");
         var num = parseFloat(cleaned);
-        return !isNaN(num) && num > 0;
+        return (!isNaN(num) && num > 0) || claimableTickets > 0;
     }
 
-    signal depositInitiated(string amount, string targetAccountId)
-    signal depositSuccess(string amount, string txHash)
+    signal depositSuccess(string amount, string txHash, string channelId)
     signal depositFailed(string reason)
 
     Component.onCompleted: {
@@ -39,8 +38,21 @@ Item {
             if (bridge.isInitialized && !bridge.isLocked) {
                 ctrl.checkPowStatus();
             } else {
+                ctrl._isCheckingStatus = false;
+                ctrl.nodeOnline = false;
                 ctrl.isMining = false;
-                ctrl.hashrate = 0;
+                ctrl.claimableTickets = 0;
+                ctrl.unbridgedRawBalance = "0";
+                ctrl.unbridgedL1Tokens = "0 LOGOS";
+            }
+        }
+    }
+
+    Connections {
+        target: Qt.application
+        function onStateChanged() {
+            if (Qt.application.state === Qt.ApplicationActive && bridge.isInitialized && !bridge.isLocked) {
+                ctrl.checkPowStatus();
             }
         }
     }
@@ -51,44 +63,69 @@ Item {
             var activeAcc = accountStore.activeAccount;
             if (activeAcc && (activeAcc.is_private === true || activeAcc.privacy === "private") && ctrl.isMining) {
                 ctrl.stopMining();
-                ctrl.statusMessage = "Notice: Switched to Shielded account. EmPoWer mining paused.";
+                ctrl.statusMessage = "Mining stopped (Public account only)";
                 ctrl.isSuccessStatus = false;
             }
         }
     }
 
     Timer {
-        id: telemetryTimer
-        interval: 1500
+        id: statusDismissTimer
+        interval: 4000
+        repeat: false
+        onTriggered: {
+            ctrl.statusMessage = "";
+        }
+    }
+
+    onStatusMessageChanged: {
+        if (!ctrl.isDepositing && ctrl.statusMessage.length > 0) {
+            statusDismissTimer.restart();
+        }
+    }
+
+    onIsDepositingChanged: {
+        if (!ctrl.isDepositing && ctrl.statusMessage.length > 0) {
+            statusDismissTimer.restart();
+        }
+    }
+
+    // Only sync while mining is actively running on L1; zero idle polling.
+    Timer {
+        id: miningSyncTimer
+        interval: 10000
         repeat: true
-        running: ctrl.isMining
+        running: bridge.isInitialized && !bridge.isLocked && ctrl.isMining
         onTriggered: {
             ctrl.checkPowStatus();
         }
     }
 
-    Timer {
-        id: postDepositRefreshTimer
-        interval: 2000
-        repeat: false
-        running: false
-        onTriggered: {
-            if (accountStore)
-                accountStore.refreshAccounts();
-        }
+    Component.onDestruction: {
+        miningSyncTimer.stop();
+        statusDismissTimer.stop();
     }
 
     function applyPowStatus(res) {
         if (!res || !res.ok)
             return;
+        if (res.l1_node_url !== undefined && String(res.l1_node_url).length > 0)
+            ctrl.nodeUrl = String(res.l1_node_url);
         if (res.node_online !== undefined)
             ctrl.nodeOnline = !!res.node_online;
-        if (res.hashrate !== undefined)
-            ctrl.hashrate = Number(res.hashrate) || 0;
         if (res.is_mining !== undefined)
             ctrl.isMining = !!res.is_mining;
-        if (res.blocks_mined !== undefined)
-            ctrl.blocksMined = Number(res.blocks_mined) || 0;
+        if (res.claimable_tickets !== undefined)
+            ctrl.claimableTickets = Number(res.claimable_tickets) || 0;
+
+        if (!ctrl.nodeOnline) {
+            ctrl.isMining = false;
+            ctrl.claimableTickets = 0;
+            ctrl.unbridgedRawBalance = "0";
+            ctrl.unbridgedL1Tokens = "0 LOGOS";
+            return;
+        }
+
         if (res.unbridged_balance !== undefined) {
             ctrl.unbridgedRawBalance = String(res.unbridged_balance);
             var formatted = res.formatted_unbridged_balance ? String(res.formatted_unbridged_balance) : String(res.unbridged_balance);
@@ -101,10 +138,12 @@ Item {
     }
 
     function checkPowStatus() {
-        if (!bridge.isHostAvailable || bridge.isLocked)
+        if (!bridge.isHostAvailable || bridge.isLocked || ctrl._isCheckingStatus)
             return;
 
+        ctrl._isCheckingStatus = true;
         bridge.invoke("getPowStatus", [], function (res) {
+            ctrl._isCheckingStatus = false;
             ctrl.applyPowStatus(res);
         });
     }
@@ -112,41 +151,49 @@ Item {
     function startMining() {
         var activeAcc = accountStore.activeAccount;
         if (activeAcc && (activeAcc.is_private === true || activeAcc.privacy === "private")) {
-            ctrl.statusMessage = "Notice: EmPoWer Mining is only available for Public accounts. Please select a Public account.";
+            ctrl.statusMessage = "Public account required";
             ctrl.isSuccessStatus = false;
             return;
         }
 
         if (bridge.isLocked) {
-            ctrl.statusMessage = "Error: Unlock wallet keystore before starting EmPoWer mining.";
+            ctrl.statusMessage = "Wallet is locked";
             ctrl.isSuccessStatus = false;
             return;
         }
 
-        ctrl.isMining = true;
-        ctrl.statusMessage = "EmPoWer mining worker active via native SDK engine.";
+        if (!ctrl.nodeOnline) {
+            ctrl.statusMessage = "L1 node offline";
+            ctrl.isSuccessStatus = false;
+            return;
+        }
+
+        ctrl.statusMessage = "Starting L1 mining...";
         ctrl.isSuccessStatus = true;
 
-        bridge.invoke("startPowMining", [4], function (res) {
+        bridge.invoke("startPowMining", [1], function (res) {
             if (res && res.ok) {
                 ctrl.applyPowStatus(res);
+                ctrl.statusMessage = "L1 mining started";
+                ctrl.isSuccessStatus = true;
             } else {
                 ctrl.isMining = false;
-                ctrl.hashrate = 0;
-                ctrl.statusMessage = (res && res.error) ? ("Mining error: " + res.error) : "Failed to start EmPoWer miner.";
+                ctrl.statusMessage = (res && res.error) ? String(res.error) : "Failed to start mining";
                 ctrl.isSuccessStatus = false;
             }
         });
     }
 
     function stopMining() {
-        ctrl.isMining = false;
-        ctrl.hashrate = 0;
-        ctrl.statusMessage = "EmPoWer mining worker stopped.";
-        ctrl.isSuccessStatus = true;
-
         bridge.invoke("stopPowMining", [], function (res) {
-            ctrl.applyPowStatus(res);
+            if (res && res.ok) {
+                ctrl.applyPowStatus(res);
+                ctrl.statusMessage = "L1 mining stopped";
+                ctrl.isSuccessStatus = true;
+            } else {
+                ctrl.statusMessage = (res && res.error) ? String(res.error) : "Failed to stop mining";
+                ctrl.isSuccessStatus = false;
+            }
         });
     }
 
@@ -156,7 +203,7 @@ Item {
 
         var activeAcc = accountStore.activeAccount;
         if (!activeAcc) {
-            ctrl.statusMessage = "Error: No active LEZ account selected for bridging.";
+            ctrl.statusMessage = "No active account";
             ctrl.isSuccessStatus = false;
             if (callback)
                 callback({
@@ -167,7 +214,7 @@ Item {
         }
 
         if (activeAcc.is_private === true || activeAcc.privacy === "private") {
-            ctrl.statusMessage = "Error: Cannot bridge to a Private account (funds will be locked on transparent state). Please select a Public account.";
+            ctrl.statusMessage = "Public account required";
             ctrl.isSuccessStatus = false;
             if (callback)
                 callback({
@@ -178,7 +225,7 @@ Item {
         }
 
         if (bridge.isLocked) {
-            ctrl.statusMessage = "Error: Unlock wallet keystore before initiating bridge deposit.";
+            ctrl.statusMessage = "Wallet is locked";
             ctrl.isSuccessStatus = false;
             if (callback)
                 callback({
@@ -188,44 +235,51 @@ Item {
             return;
         }
 
-        var rawClean = String(ctrl.unbridgedRawBalance).replace(/,/g, "").trim();
-        var amountVal = parseFloat(rawClean);
-        if (isNaN(amountVal) || amountVal <= 0) {
-            ctrl.statusMessage = "No unbridged L1 tokens available to deposit.";
+        if (!ctrl.nodeOnline) {
+            ctrl.statusMessage = "L1 node offline";
             ctrl.isSuccessStatus = false;
             if (callback)
                 callback({
                     ok: false,
-                    error: "Zero balance"
+                    error: "L1 node offline"
                 });
             return;
         }
 
-        var amountStr = String(Math.floor(amountVal));
-        ctrl.isDepositing = true;
-        ctrl.statusMessage = "Broadcasting on-chain ChannelDeposit transaction...";
-        ctrl.isSuccessStatus = true;
-        ctrl.depositInitiated(amountStr, activeAcc.account_id);
+        var rawClean = String(ctrl.unbridgedRawBalance).replace(/,/g, "").trim();
+        var amountVal = parseFloat(rawClean);
+        if ((isNaN(amountVal) || amountVal <= 0) && ctrl.claimableTickets <= 0) {
+            ctrl.statusMessage = "No L1 balance to bridge";
+            ctrl.isSuccessStatus = false;
+            if (callback)
+                callback({
+                    ok: false,
+                    error: "Zero L1 balance"
+                });
+            return;
+        }
 
-        bridge.invoke("channelDeposit", [activeAcc.account_id, amountStr], function (res) {
+        ctrl.isDepositing = true;
+        ctrl.statusMessage = "Submitting L1 bridge deposit...";
+        ctrl.isSuccessStatus = true;
+
+        bridge.invoke("channelDeposit", [activeAcc.account_id, ""], function (res) {
             ctrl.isDepositing = false;
             if (res && res.ok) {
                 var txHash = res.tx_hash || "";
-                var creditedRaw = res.amount_deposited || amountStr;
+                var channelId = res.channel_id || "";
+                var creditedRaw = res.amount_deposited || "0";
                 var creditedFormatted = accountStore ? accountStore.formatThousands(creditedRaw) : String(creditedRaw);
-                ctrl.unbridgedRawBalance = "0";
-                ctrl.unbridgedL1Tokens = "0 LOGOS";
-                ctrl.statusMessage = "Deposit broadcasted! +" + creditedFormatted + " LGO submitted to mempool, awaiting block inclusion...";
+                ctrl.statusMessage = "Bridge submitted (" + creditedFormatted + " LOGOS)";
                 ctrl.isSuccessStatus = true;
                 accountStore.refreshAccounts();
-                postDepositRefreshTimer.restart();
                 ctrl.checkPowStatus();
-                ctrl.depositSuccess(creditedFormatted, txHash);
+                ctrl.depositSuccess(creditedFormatted, txHash, channelId);
                 if (callback)
                     callback(res);
             } else {
-                var err = (res && res.error) ? res.error : "ChannelDeposit execution rejected.";
-                ctrl.statusMessage = "Bridge error: " + err;
+                var err = (res && res.error) ? String(res.error) : "ChannelDeposit failed";
+                ctrl.statusMessage = err;
                 ctrl.isSuccessStatus = false;
                 ctrl.depositFailed(err);
                 if (callback)

@@ -15,6 +15,7 @@ ModalOverlay {
     property bool isEditingName: false
     property string newNameInput: ""
     property string copyStatus: ""
+    property string receiveKeyCopyStatus: ""
 
     // Change Vault Password state
     property bool isChangingPassword: false
@@ -55,6 +56,13 @@ ModalOverlay {
         interval: 2000
         repeat: false
         onTriggered: modal.copyStatus = ""
+    }
+
+    Timer {
+        id: receiveKeyCopyTimer
+        interval: 2000
+        repeat: false
+        onTriggered: modal.receiveKeyCopyStatus = ""
     }
 
     Timer {
@@ -246,7 +254,9 @@ ModalOverlay {
 
                                 Rectangle {
                                     Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
                                     height: 36
+                                    clip: true
                                     radius: theme.radiusSmall
                                     color: theme.bgSurfaceSubtle
                                     border.color: "transparent"
@@ -270,7 +280,11 @@ ModalOverlay {
                                     isCompact: true
                                     isPrimary: modal.copyStatus.length > 0
                                     isFlat: true
+                                    customWidth: 90
                                     customHeight: 36
+                                    Layout.preferredWidth: 90
+                                    Layout.minimumWidth: 90
+                                    Layout.maximumWidth: 90
                                     onClicked: {
                                         if (modal.accountStore.activeAccount && modal.accountStore.activeAccount.account_id) {
                                             copyHelper.text = modal.accountStore.activeAccount.account_id;
@@ -278,6 +292,75 @@ ModalOverlay {
                                             copyHelper.copy();
                                             modal.copyStatus = "Copied!";
                                             copyTimer.restart();
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 1b. SHAREABLE KEY FOR EXTERNAL SENDERS (Initial Public Key / Private npk:vpk)
+                            ColumnLayout {
+                                id: shareableKeySection
+                                Layout.fillWidth: true
+                                spacing: 4
+                                readonly property var activeAcc: modal.accountStore ? modal.accountStore.activeAccount : null
+                                readonly property bool isPrivAcc: !!(activeAcc && (activeAcc.is_private === true || activeAcc.privacy === "private"))
+                                readonly property string shareableKey: activeAcc ? (isPrivAcc ? (activeAcc.private_receive_keys || "") : (activeAcc.public_key || "")) : ""
+                                visible: shareableKey.length > 0
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: shareableKeySection.isPrivAcc ? "Private Receive Keys (npk:vpk — required when receiving from other wallets)" : "Initial Public Key (required for first transfer to a new wallet)"
+                                    color: theme.textSecondary
+                                    font.family: theme.fontFamily
+                                    font.pixelSize: theme.fontSizeTiny
+                                    elide: Text.ElideRight
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        height: 36
+                                        clip: true
+                                        radius: theme.radiusSmall
+                                        color: theme.bgSurfaceSubtle
+                                        border.color: "transparent"
+                                        border.width: 0
+
+                                        Text {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 10
+                                            anchors.rightMargin: 10
+                                            verticalAlignment: Text.AlignVCenter
+                                            text: shareableKeySection.shareableKey
+                                            color: theme.textPrimary
+                                            font.family: theme.fontMono
+                                            font.pixelSize: theme.fontSizeSmall
+                                            elide: Text.ElideMiddle
+                                        }
+                                    }
+
+                                    Button {
+                                        text: modal.receiveKeyCopyStatus.length > 0 ? modal.receiveKeyCopyStatus : (shareableKeySection.isPrivAcc ? "Copy Priv Keys" : "Copy Pub Key")
+                                        isCompact: true
+                                        isPrimary: modal.receiveKeyCopyStatus.length > 0
+                                        isFlat: true
+                                        customWidth: 90
+                                        customHeight: 36
+                                        Layout.preferredWidth: 90
+                                        Layout.minimumWidth: 90
+                                        Layout.maximumWidth: 90
+                                        onClicked: {
+                                            if (shareableKeySection.shareableKey.length > 0) {
+                                                copyHelper.text = shareableKeySection.shareableKey;
+                                                copyHelper.selectAll();
+                                                copyHelper.copy();
+                                                modal.receiveKeyCopyStatus = "Copied!";
+                                                receiveKeyCopyTimer.restart();
+                                            }
                                         }
                                     }
                                 }
