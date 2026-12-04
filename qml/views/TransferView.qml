@@ -16,6 +16,18 @@ Card {
     property string feedbackMessage: ""
     property bool isSuccessFeedback: false
 
+    function formatConciseError(reason) {
+        var msg = String(reason || "Execution failed").trim();
+        var match = msg.match(/^[A-Za-z0-9_]+\("([\s\S]*)"\)$/);
+        if (match && match[1]) {
+            msg = match[1];
+        } else {
+            msg = msg.replace(/^(SequencerClientError|InvalidArgument|Internal|NameResolutionError|WalletError)\(/, "").replace(/\)$/, "");
+        }
+        msg = msg.replace(/^"|"$/g, "").replace(/^Refused against the head state:\s*Invalid input:\s*/i, "").replace(/^Invalid input:\s*/i, "").trim();
+        return msg.length > 0 ? msg : "Execution failed";
+    }
+
     Timer {
         id: feedbackDismissTimer
         interval: 4000
@@ -32,7 +44,7 @@ Card {
         function onTransferSuccess(txHash, amount, destination) {
             transferCard.isSuccessFeedback = true;
             var shortHash = txHash.length > 20 ? txHash.substring(0, 10) + "..." + txHash.substring(txHash.length - 8) : txHash;
-            transferCard.feedbackMessage = "Transfer proposal submitted successfully! Ref: " + shortHash;
+            transferCard.feedbackMessage = "Transfer submitted: " + shortHash;
             feedbackDismissTimer.restart();
             if (transferCard.ledgerViewRef && transferCtrl) {
                 var isPriv = transferCtrl.transferMode === "pub_to_priv" || transferCtrl.transferMode === "priv_to_priv";
@@ -77,7 +89,7 @@ Card {
         }
         function onTransferFailed(reason) {
             transferCard.isSuccessFeedback = false;
-            transferCard.feedbackMessage = "Transfer failed: " + reason;
+            transferCard.feedbackMessage = "Transfer failed: " + transferCard.formatConciseError(reason);
             feedbackDismissTimer.restart();
         }
         function onRequestUnlock() {
@@ -170,7 +182,7 @@ Card {
 
             Text {
                 visible: !accountStore.tokens || accountStore.tokens.length === 0
-                text: "No token holdings registered. Add one in Balance view."
+                text: "No token holdings registered."
                 color: theme.accentOrange
                 font.family: theme.fontFamily
                 font.pixelSize: theme.fontSizeSmall
@@ -185,7 +197,7 @@ Card {
             TextField {
                 id: destField
                 Layout.fillWidth: true
-                placeholder: "Enter .lez domain name or account address..."
+                placeholder: "Address, .lez name, public key (new wallet), or npk:vpk..."
                 text: transferCtrl ? transferCtrl.destinationInput : ""
                 onTextChanged: {
                     if (transferCtrl && transferCtrl.destinationInput !== text) {
