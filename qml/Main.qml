@@ -207,6 +207,7 @@ Rectangle {
                                 accountStore: accountStore
                                 bridgeCtrl: bridgeCtrl
                                 ledgerViewRef: ledgerView
+                                onOpenInfoModal: infoData => infoModal.showInfo(infoData)
                             }
 
                             TestimonialsView {
@@ -323,5 +324,8 @@ Rectangle {
     AddTokenModal {
         id: addTokenModal
         accountStore: accountStore
+    }
+    InfoModal {
+        id: infoModal
     }
 }

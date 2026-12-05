@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../theme"
 import "../controls"
+import "infoContent.js" as InfoContent
 
 Card {
     id: bridgeCard
@@ -11,6 +12,8 @@ Card {
     property var bridgeCtrl: null
     property var ledgerViewRef: null
     property string activeAction: "mining" // "mining" | "bridge"
+
+    signal openInfoModal(var infoData)
 
     readonly property bool isPrivateActive: accountStore.activeAccount ? (accountStore.activeAccount.is_private === true || accountStore.activeAccount.privacy === "private") : false
     readonly property bool isNodeOnline: bridgeCtrl !== null && bridgeCtrl.nodeOnline
@@ -59,11 +62,46 @@ Card {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: 4
 
-                    Text {
-                        text: "L1 NODE & MINER STATUS"
-                        color: theme.textSecondary
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeTiny
+                    RowLayout {
+                        width: parent.width
+                        spacing: 6
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: "L1 NODE & MINER STATUS"
+                            color: theme.textSecondary
+                            font.family: theme.fontMono
+                            font.pixelSize: theme.fontSizeTiny
+                            elide: Text.ElideRight
+                        }
+
+                        Rectangle {
+                            id: infoBadge
+                            Layout.alignment: Qt.AlignVCenter
+                            implicitWidth: 16
+                            implicitHeight: 16
+                            radius: 8
+                            color: "transparent"
+                            border.color: infoBtnMouse.containsMouse ? theme.textPrimary : theme.borderCard
+                            border.width: 1
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "!"
+                                color: infoBtnMouse.containsMouse ? theme.textPrimary : theme.textSecondary
+                                font.family: theme.fontMono
+                                font.pixelSize: theme.fontSizeTiny
+                                font.weight: Font.Bold
+                            }
+
+                            MouseArea {
+                                id: infoBtnMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: bridgeCard.openInfoModal(InfoContent.l1NodeMinerStatus)
+                            }
+                        }
                     }
 
                     Text {

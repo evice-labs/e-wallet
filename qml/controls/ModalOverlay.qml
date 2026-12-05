@@ -89,6 +89,7 @@ Item {
                     spacing: 4
 
                     Text {
+                        visible: overlay.title.length > 0
                         text: overlay.title
                         color: theme.textPrimary
                         font.family: theme.fontFamily
