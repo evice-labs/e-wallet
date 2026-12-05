@@ -38,7 +38,7 @@ Card {
             spacing: 8
 
             Text {
-                text: "Target: Public/D7ADNV9oTPsS1qT5swbLsec4SZfsHodvJqkw4QqYGMBV"
+                text: "Target: Public/4VCQdNTLDSuex6EyVW7zGDo6EKN6C2FdA9wbYVWLWXak"
                 color: theme.textMuted
                 font.family: theme.fontMono
                 font.pixelSize: theme.fontSizeTiny
