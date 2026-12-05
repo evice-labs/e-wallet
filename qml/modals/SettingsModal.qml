@@ -952,7 +952,7 @@ ModalOverlay {
                     height: Math.max(30, flickable.visibleArea.heightRatio * scrollTrack.height)
                     y: flickable.visibleArea.yPosition * scrollTrack.height
                     radius: 2
-                    color: theme.borderActive
+                    color: theme.textPrimary
                 }
 
                 MouseArea {
