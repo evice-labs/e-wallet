@@ -58,6 +58,7 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
 - **L1 → LEZ Channel Deposit Bridge.** One-click bridging terminal that deposits mined L1 notes into the user's active LEZ Public account via on-chain `ChannelDeposit` transactions while enforcing the Asymmetric Deposit Trap guardrail.
 - **Zero-Redundancy Automation.** The recipient LEZ address is automatically locked to the user's active account (`accountStore.activeAccount`) and the deposit amount is automatically resolved from the spendable L1 balance minus the L1 UTXO fee reserve.
 - **Asynchronous Settlement & Status Taxonomy.** Bridged deposits initialize in `PENDING` (`#D4A017`) with `L1 Submitted` and are excluded from LEZ sequencer mempool polling (`isL1BridgeTx`) so unrelated LEZ transfers or balance changes never falsely confirm an in-flight bridge deposit.
+- **Contextual Node & Miner Info Modal.** Compact `!` trigger in the `L1 NODE & MINER STATUS` header opens a scrollable `InfoModal.qml` (`InfoSections.qml` + `infoContent.js`) explaining that the Logos Blockchain node module must be started first, how Wallez's `Start Mining` stays synchronized with the Blockchain module's `Fund` button, and every rendered miner state.
 
 ### 5. On-Chain Testimonials Mini-App
 - **On-Chain Testimonial Engine.** Built-in workspace enabling users to publish on-chain testimonials directly to the active Testnet v0.4 zkVM `testimonial-program` (`Public/4VCQdNTLDSuex6EyVW7zGDo6EKN6C2FdA9wbYVWLWXak`) (`TestimonialsView.qml`, `TestimonialController.qml`).
@@ -83,7 +84,7 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
   - **Master Vault Password Change:** Re-encrypt the Argon2id keystore with new passphrase credentials directly from the settings interface.
   - **Event-Driven Connected dApp Session Management:** Automatically refreshes active external dApp sessions on modal visibility, wallet state changes, and application focus without background polling timers, displaying full untruncated `session_id`s with 1-click session revocation.
   - **Storage Telemetry & Keystore Actions:** Instant copy for on-disk vault storage locations, seed phrase restore triggers, and quick access to ZK identity accountability.
-  - **Synchronized Scrollbar Navigation:** Integrated scroll track and thumb providing effortless navigation across all settings categories.
+  - **Synchronized Scrollbar Navigation:** Integrated static scroll track with a white (`theme.textPrimary`) thumb matching `InfoSections.qml`, providing effortless navigation across all settings categories.
 
 ### 8. Informed Consent dApp Approvals & Program Source Verification
 - **Automatic Cross-Module Approval Discovery.** `ApprovalManager.qml` discovers pending external dApp requests via `listPendingApprovals` and cross-module approval envelopes, verifies active `pending_approval` state via `getRequestStatus`, and automatically opens `ApprovalModal.qml`.
