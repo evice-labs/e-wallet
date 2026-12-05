@@ -20,21 +20,6 @@ ModalOverlay {
         open();
     }
 
-    function markConfirmed() {
-        if (visible && txData) {
-            var m = Object.assign({}, txData);
-            var isBridge = String(m.status || "").toLowerCase() === "channel bridge" || String(m.route || "").toLowerCase().indexOf("logos l1") !== -1;
-            if (isBridge) {
-                m.block = "L1 Finalized";
-                m.detail = "L1 → LEZ Deposit";
-            } else if (!m.block || !String(m.block).startsWith("Block #")) {
-                m.block = "Block #...";
-            }
-            m.isPending = false;
-            txData = m;
-        }
-    }
-
     function updateStatus(txHash, block, isPending, isFailed) {
         if (visible && txData && txData.txHash && txHash && String(txData.txHash).trim().toLowerCase() === String(txHash).trim().toLowerCase()) {
             var m = Object.assign({}, txData);
@@ -263,7 +248,7 @@ ModalOverlay {
             if (txData.receiver && String(txData.receiver).length > 10 && txData.receiver !== "zkVM Contract") {
                 return formatCanonicalAddress(resolveFullAddress(txData.receiver), "Public/");
             }
-            return "Public/D7ADNV9oTPsS1qT5swbLsec4SZfsHodvJqkw4QqYGMBV";
+            return "Public/4VCQdNTLDSuex6EyVW7zGDo6EKN6C2FdA9wbYVWLWXak";
         }
         if (txData.category === "Testimonials" || st === "ledger") {
             return "zkVM Contract";
@@ -634,7 +619,7 @@ ModalOverlay {
                                 return "Drop from mempool";
                             }
                             if (bStr === "L1 Submitted") {
-                                return "Block #L1 Submitted";
+                                return "L1 Submitted";
                             }
                             var isBridge = String(txData.status || "").toLowerCase() === "channel bridge" || String(txData.route || "").toLowerCase().indexOf("logos l1") !== -1;
                             if (bStr === "L1 Finalized" || bStr === "L1 Finalized (LEZ Credited)") {
@@ -644,16 +629,13 @@ ModalOverlay {
                             if (isPending) {
                                 return "Sequencer Pending";
                             }
-                            if (bStr === "Block #...") {
-                                return isBridge ? "L1 Finalized" : "Confirmed (Syncing Height...)";
-                            }
                             if (bStr.startsWith("Block #")) {
                                 return bStr;
                             }
                             if (bStr && bStr !== "-" && bStr !== "Sequencer Confirmed") {
                                 return "Block #" + bStr;
                             }
-                            return isBridge ? "L1 Finalized" : "Confirmed (Syncing Height...)";
+                            return isBridge ? "L1 Finalized" : "Pending On-Chain";
                         }
                         color: {
                             if (!txData)
@@ -684,7 +666,15 @@ ModalOverlay {
                         Layout.fillWidth: true
                     }
                     Text {
-                        text: txData ? gasCalc.normalizeDisplay(txData.gasUsed, txData.isIncoming, txData.category, txData.status, txData.detail) : "0"
+                        text: {
+                            if (!txData)
+                                return "0";
+                            if (txData.isIncoming)
+                                return "0 (Paid by Sender)";
+                            if (txData.block && String(txData.block).startsWith("Block #") && txData.gasUsed)
+                                return String(txData.gasUsed);
+                            return gasCalc.normalizeDisplay(txData.gasUsed, txData.isIncoming, txData.category, txData.status, txData.detail);
+                        }
                         color: theme.textSecondary
                         font.family: theme.fontMono
                         font.pixelSize: theme.fontSizeSmall

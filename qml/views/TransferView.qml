@@ -62,21 +62,22 @@ Card {
                 var gasLimitStr = gasInfo ? gasInfo.gasLimitFormatted : "10,000,000";
 
                 var senderIsPriv = transferCtrl.transferMode === "priv_to_pub" || transferCtrl.transferMode === "priv_to_priv";
-                var destIsPriv = transferCtrl.transferMode === "pub_to_priv" || transferCtrl.transferMode === "priv_to_priv";
-                var cleanDestId = destTarget.replace("Private/", "").replace("Public/", "");
-                var pureRoute = (senderIsPriv ? "Private" : "Public") + " ➝ " + (destIsPriv ? "Private" : "Public");
+                var isDestPriv = transferCtrl.transferMode === "pub_to_priv" || transferCtrl.transferMode === "priv_to_priv";
+                var cleanDestId = destTarget.replace(/^Private\//i, "").replace(/^Public\//i, "");
+                var pureRoute = (senderIsPriv ? "Private" : "Public") + " ➝ " + (isDestPriv ? "Private" : "Public");
 
-                // 1. Record Outbound Activity on Sender Account
+                // 1. Record Pending Outbound Activity on Sender Account (verified O(1) via txHash)
                 transferCard.ledgerViewRef.addActivity(destTarget, modeLabel, cat, formattedOutAmount, isPriv ? "Zero-Knowledge Transfer" : "Public Transfer", false, txHash, gasFeeStr, "Pending", pureRoute, senderId, gasLimitStr, senderId, destTarget);
 
-                // 2. If Intra-Wallet, immediately record Inbound Activity on Recipient Account
+                // 2. If Intra-Wallet, also record Pending Inbound Activity using the same txHash
                 if (accountStore && accountStore.accounts) {
                     for (var a = 0; a < accountStore.accounts.length; a++) {
                         var rAcc = accountStore.accounts[a];
-                        if (rAcc.account_id === cleanDestId) {
-                            var recStatus = destIsPriv ? "Shield" : "Deposit";
-                            var recDetail = destIsPriv ? "Zero-Knowledge Inbound Transfer" : "Inbound Transfer";
-                            transferCard.ledgerViewRef.addActivity(senderId, recStatus, "Transfers", formattedInAmount, recDetail, true, txHash, "0 (Paid by Sender)", "-", pureRoute, rAcc.account_id, "0", senderId, rAcc.account_id);
+                        if (rAcc.account_id === cleanDestId && rAcc.account_id !== senderId) {
+                            var recStatus = isDestPriv ? "Shield" : "Deposit";
+                            var recCat = isDestPriv ? "Shields" : "Transfers";
+                            var recDetail = isDestPriv ? "Zero-Knowledge Inbound Transfer" : "Inbound Transfer";
+                            transferCard.ledgerViewRef.addActivity(senderId, recStatus, recCat, formattedInAmount, recDetail, true, txHash, "0 (Paid by Sender)", "Pending", pureRoute, rAcc.account_id, "0", senderId, rAcc.account_id);
                             break;
                         }
                     }

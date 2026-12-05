@@ -21,13 +21,6 @@ Rectangle {
     AccountStore {
         id: accountStore
         bridge: bridge
-        onBalanceChanged: (accountId, oldBalance, newBalance) => {
-            if (typeof ledgerView !== "undefined" && ledgerView) {
-                ledgerView.markAccountPendingTransactionsConfirmed(accountId, undefined, newBalance > oldBalance);
-                ledgerView.reconcilePendingTransactions();
-            }
-            txDetailModal.markConfirmed();
-        }
     }
 
     TransferController {

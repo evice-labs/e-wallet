@@ -41,48 +41,23 @@ Card {
     property bool isReconciling: false
 
     Component.onCompleted: {
-        // Sanitize legacy synthetic deposit records and normalize gas fees
         var list = [];
         var changed = false;
         for (var j = 0; j < rawTransactions.length; j++) {
             var it = Object.assign({}, rawTransactions[j]);
-            var isObsoleteSynthetic = (it.status === "Deposit" && (!it.txHash || it.txHash === "-" || it.txHash === "External Inbound (Sequencer State Sync)")) || it.detail === "Inbound Transfer (Deposit)" || (it.route && String(it.route).indexOf("External ➝") !== -1);
+            var isObsoleteSynthetic = (!it.txHash || it.txHash === "-" || it.txHash === "External Inbound (Sequencer State Sync)") || it.detail === "Inbound Transfer (Deposit)" || (it.route && String(it.route).indexOf("External ➝") !== -1);
             if (isObsoleteSynthetic) {
                 changed = true;
                 continue;
-            }
-            var isTestimonial = (it.category === "Testimonials" || it.status === "Ledger" || (it.detail && it.detail.indexOf("Broadcast") !== -1));
-            if (isTestimonial && it.gasUsed !== "275,456") {
-                it.gasUsed = "275,456";
-                changed = true;
-            }
-            var isDapp = (it.category === "dApps" || String(it.status || "").toUpperCase() === "DAPP");
-            if (isDapp && it.amount && !/^[+-]?[0-9,]+(?:\.[0-9]+)?(?:\s+[A-Za-z]+)?$/.test(String(it.amount).trim())) {
-                it.amount = "0";
-                changed = true;
             }
             if (!it.receiver && it.name && it.name.indexOf("...") === -1 && it.name.length >= 40) {
                 it.receiver = it.name;
                 changed = true;
             }
-            if (isL1BridgeTx(it) && (it.block === "Block #..." || it.block === "L1 Finalized (LEZ Credited)")) {
-                it.block = "L1 Finalized";
-                it.isPending = false;
-                it.detail = "L1 → LEZ Deposit";
-                changed = true;
-            } else if (it.block === "L1 Submitted" && it.isPending !== true) {
-                it.isPending = true;
-                changed = true;
-            }
             list.push(it);
         }
         if (changed) {
-            rawTransactions = list;
-            try {
-                ledgerSettings.rawTransactionsJson = JSON.stringify(list);
-            } catch (e) {
-                console.warn("[ActivityLedger] Failed to save sanitized transactions:", e);
-            }
+            saveTransactions(list);
         }
         reconcilePendingTransactions();
         if (hasPendingTransactions()) {
@@ -96,10 +71,48 @@ Card {
     }
 
     Connections {
+        target: bridge
+        function onWalletStateChanged() {
+            if (bridge && bridge.isInitialized && !bridge.isLocked) {
+                ledgerCard.reconcilePendingTransactions();
+                if (ledgerCard.hasPendingTransactions()) {
+                    reconciliationTimer.start();
+                }
+            } else {
+                reconciliationTimer.stop();
+            }
+        }
+    }
+
+    Connections {
         target: accountStore
         function onActiveAccountChanged() {
             ledgerCard.currentPage = 0;
         }
+    }
+
+    function cleanAccountId(id) {
+        return String(id || "").replace(/^public\//i, "").replace(/^private\//i, "").trim();
+    }
+
+    function saveTransactions(list) {
+        rawTransactions = list;
+        try {
+            ledgerSettings.rawTransactionsJson = JSON.stringify(list);
+        } catch (e) {
+            console.warn("[ActivityLedger] Failed to save transactions to Settings:", e);
+        }
+    }
+
+    function formatUtcDateTime(tsMs) {
+        var d = new Date(Number(tsMs) || Date.now());
+        var yyyy = d.getUTCFullYear();
+        var mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+        var dd = String(d.getUTCDate()).padStart(2, '0');
+        var hh = String(d.getUTCHours()).padStart(2, '0');
+        var min = String(d.getUTCMinutes()).padStart(2, '0');
+        var ss = String(d.getUTCSeconds()).padStart(2, '0');
+        return yyyy + "-" + mm + "-" + dd + " " + hh + ":" + min + ":" + ss + " UTC";
     }
 
     readonly property var filteredTransactions: {
@@ -107,13 +120,14 @@ Card {
         if (!activeId) {
             return [];
         }
+        var cleanActive = cleanAccountId(activeId);
         var result = [];
         for (var i = 0; i < rawTransactions.length; i++) {
             var tx = rawTransactions[i];
             if (tx.accountId) {
-                if (tx.accountId !== activeId)
+                if (cleanAccountId(tx.accountId) !== cleanActive)
                     continue;
-            } else if (!tx.route || tx.route.indexOf(activeId.substring(0, 8)) === -1) {
+            } else if (!tx.route || tx.route.indexOf(cleanActive.substring(0, 8)) === -1) {
                 continue;
             }
             if (ledgerCard.activeFilter === "All" || tx.category === ledgerCard.activeFilter) {
@@ -236,43 +250,41 @@ Card {
 
     function addActivity(name, status, category, amount, detail, isIncoming, txHash, gasUsed, block, route, targetAccountId, gasLimit, sender, receiver) {
         var formattedAmount = formatActivityAmount(amount || "0");
-        var now = new Date();
-        var yyyy = now.getUTCFullYear();
-        var mm = String(now.getUTCMonth() + 1).padStart(2, '0');
-        var dd = String(now.getUTCDate()).padStart(2, '0');
-        var hh = String(now.getUTCHours()).padStart(2, '0');
-        var min = String(now.getUTCMinutes()).padStart(2, '0');
-        var ss = String(now.getUTCSeconds()).padStart(2, '0');
-        var nowDetailed = yyyy + "-" + mm + "-" + dd + " " + hh + ":" + min + ":" + ss + " UTC";
+        var nowMs = Date.now();
+        var nowDetailed = formatUtcDateTime(nowMs);
 
         var activeId = targetAccountId || ((accountStore.activeAccount && accountStore.activeAccount.account_id) ? accountStore.activeAccount.account_id : "");
-        var cleanActiveId = String(activeId || "").replace(/^public\//i, "").replace(/^private\//i, "");
+        var cleanAcc = cleanAccountId(activeId);
 
         var defaultGasUsed = isIncoming ? "0 (Paid by Sender)" : gasCalc.formatGasResult(gasCalc.gasPublicNative, gasCalc.storPublicNative, gasCalc.limitStandard).displayStr;
         var defaultGasLimit = isIncoming ? "0" : "10,000,000";
 
         var isPend = (block === "Pending" || block === "Pending Block" || block === "Sequencer Pending" || block === "L1 Submitted");
+        var directionStr = isIncoming ? "inbound" : "outbound";
+
         var item = {
             name: name || "Transaction",
             status: status || "Public",
             category: category || "Transfers",
-            timestamp: now.getTime(),
+            timestamp: nowMs,
             time: "Just now",
             detailedTime: nowDetailed,
             amount: formattedAmount,
             detail: detail || "On-Chain Activity",
             isIncoming: !!isIncoming,
-            txHash: txHash || (isIncoming ? "External Inbound (Sequencer State Sync)" : "-"),
+            direction: directionStr,
+            txHash: txHash || "-",
             gasUsed: gasCalc.normalizeDisplay(gasUsed || defaultGasUsed, !!isIncoming, category, status, detail),
             gasLimit: (gasLimit && String(gasLimit).length > 0) ? String(gasLimit).replace(/\s*units\b/gi, "").trim() : defaultGasLimit,
-            block: (block !== undefined && block !== null && block !== "") ? block : "-",
+            block: (block !== undefined && block !== null && block !== "") ? block : "Pending",
             isPending: isPend,
             isFailed: false,
             route: route || (isIncoming ? "External → Internal" : "Internal → On-Chain"),
-            accountId: activeId,
-            sender: sender || (isIncoming ? "External Sender" : activeId),
-            receiver: receiver || (!isIncoming ? (name || "Destination Address") : activeId)
+            accountId: cleanAcc || activeId,
+            sender: sender || (isIncoming ? "External Sender" : (cleanAcc || activeId)),
+            receiver: receiver || (!isIncoming ? (name || "Destination Address") : (cleanAcc || activeId))
         };
+
         var list = [item];
         for (var i = 0; i < rawTransactions.length; i++) {
             list.push(rawTransactions[i]);
@@ -280,12 +292,7 @@ Card {
         if (list.length > 50) {
             list = list.slice(0, 50);
         }
-        rawTransactions = list;
-        try {
-            ledgerSettings.rawTransactionsJson = JSON.stringify(list);
-        } catch (e) {
-            console.warn("[ActivityLedger] Failed to save transactions to Settings:", e);
-        }
+        saveTransactions(list);
         currentPage = 0;
         reconcilePendingTransactions();
         if (hasPendingTransactions()) {
@@ -302,45 +309,6 @@ Card {
         return st === "channel bridge" || rt.indexOf("logos l1") !== -1 || bStr === "L1 Submitted";
     }
 
-    function markAccountPendingTransactionsConfirmed(accId, confirmedBlock, isBalanceIncrease) {
-        if (!accId)
-            return;
-        var cleanAccId = accId.replace(/^public\//i, "").replace(/^private\//i, "");
-        var found = false;
-        var updated = [];
-        for (var i = 0; i < rawTransactions.length; i++) {
-            var item = Object.assign({}, rawTransactions[i]);
-            var itemAccId = (item.accountId || "").replace(/^public\//i, "").replace(/^private\//i, "");
-            var isBridge = isL1BridgeTx(item);
-            if (isBridge && isBalanceIncrease === false) {
-                updated.push(item);
-                continue;
-            }
-            var isPending = (item.isPending === true || item.block === "Pending" || item.block === "Pending Block" || item.block === "Sequencer Pending" || item.block === "L1 Submitted");
-            if (isPending && (itemAccId === cleanAccId || itemAccId === "")) {
-                var hasRealBlock = (confirmedBlock !== undefined && confirmedBlock !== null && confirmedBlock !== "" && confirmedBlock !== "Block #...");
-                item.block = hasRealBlock ? confirmedBlock : (isBridge ? "L1 Finalized" : "Block #...");
-                item.isPending = false;
-                if (isBridge) {
-                    item.detail = "L1 → LEZ Deposit";
-                }
-                found = true;
-                if (item.txHash && item.txHash.length > 5 && item.txHash !== "Pending Confirmation") {
-                    txStatusUpdated(item.txHash, item.block, false, false);
-                }
-            }
-            updated.push(item);
-        }
-        if (found) {
-            rawTransactions = updated;
-            try {
-                ledgerSettings.rawTransactionsJson = JSON.stringify(updated);
-            } catch (e) {
-                console.warn("[ActivityLedger] Failed to save updated transactions to Settings:", e);
-            }
-        }
-    }
-
     Timer {
         id: reconciliationTimer
         interval: 6000
@@ -353,18 +321,22 @@ Card {
 
     function getPendingCandidates() {
         var candidates = [];
+        var seen = ({});
         for (var i = 0; i < rawTransactions.length; i++) {
             var item = rawTransactions[i];
-            if (!item)
-                continue;
-            if (isL1BridgeTx(item))
+            if (!item || item.isFailed === true || isL1BridgeTx(item))
                 continue;
             if (!item.txHash || item.txHash.length !== 64 || item.txHash.indexOf("-") !== -1)
                 continue;
             var bStr = String(item.block || "");
             var isSettled = /^Block #\d+$/.test(bStr);
-            if (!isSettled)
-                candidates.push(item);
+            if (!isSettled) {
+                var key = String(item.txHash).trim().toLowerCase();
+                if (!seen[key]) {
+                    seen[key] = true;
+                    candidates.push(item);
+                }
+            }
         }
         return candidates;
     }
@@ -387,28 +359,27 @@ Card {
         });
     }
 
-    function setTransactionStatus(txHash, blockStr, isPending, isFailed) {
+    function setTransactionStatus(txHash, blockStr, isPending, isFailed, feePaid) {
         if (!txHash)
             return;
         var found = false;
         var updated = [];
+        var targetLower = String(txHash).trim().toLowerCase();
         for (var i = 0; i < rawTransactions.length; i++) {
             var item = Object.assign({}, rawTransactions[i]);
-            if (item.txHash && txHash && String(item.txHash).trim().toLowerCase() === String(txHash).trim().toLowerCase()) {
+            if (item.txHash && String(item.txHash).trim().toLowerCase() === targetLower) {
                 item.block = blockStr;
                 item.isPending = !!isPending;
                 item.isFailed = !!isFailed;
+                if (feePaid && !item.isIncoming) {
+                    item.gasUsed = formatActivityAmount(feePaid);
+                }
                 found = true;
             }
             updated.push(item);
         }
         if (found) {
-            rawTransactions = updated;
-            try {
-                ledgerSettings.rawTransactionsJson = JSON.stringify(updated);
-            } catch (e) {
-                console.warn("[ActivityLedger] Failed to save updated transaction:", e);
-            }
+            saveTransactions(updated);
             txStatusUpdated(txHash, blockStr, !!isPending, !!isFailed);
             if (accountStore) {
                 accountStore.refreshAccounts();
@@ -416,16 +387,8 @@ Card {
         }
     }
 
-    function markTxConfirmed(txHash, blockId) {
-        setTransactionStatus(txHash, "Block #" + blockId, false, false);
-    }
-
-    function markTxDropped(txHash) {
-        setTransactionStatus(txHash, "Drop from mempool", false, true);
-    }
-
     function reconcilePendingTransactions() {
-        if (isReconciling)
+        if (isReconciling || !bridge || !bridge.isInitialized || bridge.isLocked)
             return;
 
         var candidates = getPendingCandidates();
@@ -451,13 +414,16 @@ Card {
 
             checkTransactionStatus(txHash, function (res) {
                 if (res && res.status === "confirmed" && (res.block_id !== undefined && res.block_id !== null)) {
-                    ledgerCard.markTxConfirmed(txHash, res.block_id);
-                } else if (res && (res.status === "dropped" || res.status === "rejected" || res.status === "failed" || res.status === "invalid")) {
-                    ledgerCard.markTxDropped(txHash);
+                    ledgerCard.setTransactionStatus(txHash, "Block #" + res.block_id, false, false, res.fee_paid);
+                } else if (res && res.status === "failed") {
+                    var failBlock = (res.block_id !== undefined && res.block_id !== null) ? ("Reverted (Block #" + res.block_id + ")") : "Failed on-chain";
+                    ledgerCard.setTransactionStatus(txHash, failBlock, false, true, res.fee_paid);
+                } else if (res && (res.status === "dropped" || res.status === "rejected" || res.status === "invalid")) {
+                    ledgerCard.setTransactionStatus(txHash, "Drop from mempool", false, true, null);
                 } else if (res && res.ok === false && res.error) {
                     var errStr = String(res.error);
                     if (errStr.indexOf("TransactionRejected") !== -1 || errStr.indexOf("DropFromMempool") !== -1 || errStr.indexOf("InvalidTransaction") !== -1) {
-                        ledgerCard.markTxDropped(txHash);
+                        ledgerCard.setTransactionStatus(txHash, "Drop from mempool", false, true, null);
                     }
                 }
                 step();
