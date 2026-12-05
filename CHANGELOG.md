@@ -2,6 +2,24 @@
 
 All notable changes to the Wallez UI Module are documented in this file.
 
+## [v0.4.0] - 2026-12-04
+
+### Async Bridge, Instant Lock Hydration, Event-Driven Bridge Sync & Foreign Recipients
+- **Non-Blocking IPC & Clean Unload (`qml/state/WalletBridge.qml`):**
+  - Migrated `WalletBridge.invoke()` calls to `logos.callModuleAsync` with `_destroyed` guards and `Component.onDestruction` cleanup, eliminating the Basecamp `SIGABRT` crash on Wallez exit caused by nested synchronous `QEventLoop` calls during widget teardown.
+  - Added `QtCore.Settings` (`bridgeCache.hadWallet`, category `"LogosEWalletBridgeState"`) for instant frame-0 Lock Screen hydration with zero blank screen or onboarding flicker on startup.
+- **Event-Driven PoW/Bridge Sync & Cleanup (`qml/state/FundingBridgeController.qml`, `qml/views/FundingBridgeView.qml`, `qml/state/ApprovalManager.qml`):**
+  - Converted `FundingBridgeController.qml` from continuous 3s idle polling to event-driven updates + active-mining-only 10s `miningSyncTimer`, added auto-dismissing status messages rendered in `FundingBridgeView.qml`, and removed redundant timers and dead properties.
+- **Bridge Settlement & Reconciliation Cleanup (`qml/views/ActivityLedgerView.qml`, `qml/views/TransferView.qml`, `qml/modals/TxDetailModal.qml`, `qml/state/AccountStore.qml`, `qml/Main.qml`):**
+  - Removed all `STALLED >10M` badge/timer logic and removed the `onBalanceChanged` / `markAccountPendingTransactionsConfirmed` / `markConfirmed()` balance-diff heuristic (`Main.qml`, `AccountStore.qml`, `ActivityLedgerView.qml`, `TxDetailModal.qml`) to eliminate false-positive bridge/transfer confirmation collisions.
+  - Upgraded LEZ transaction reconciliation (`ActivityLedgerView.qml`, `TransferView.qml`, `TxDetailModal.qml`) to consume receipt-backed `getTransactionStatus` (`confirmed`, `failed` ➝ `Reverted`, `dropped`, and actual `fee_paid`), deduplicate pending polling by `txHash`, reconcile intra-wallet sender and recipient rows via shared `txHash`, and render `L1 Submitted` cleanly without a `Block #` prefix while excluding `isL1BridgeTx` from LEZ mempool RPCs.
+- **Testnet v0.4 Testimonial Contract Sync (`qml/state/TestimonialController.qml`, `qml/views/TestimonialsView.qml`, `qml/modals/TxDetailModal.qml`):**
+  - Updated the active `testimonial-program` Header Account ID to `Public/4VCQdNTLDSuex6EyVW7zGDo6EKN6C2FdA9wbYVWLWXak`.
+- **L1 Node & Miner Info Modal & Scrollbar Styling (`qml/views/FundingBridgeView.qml`, `qml/views/InfoSections.qml`, `qml/views/infoContent.js`, `qml/modals/InfoModal.qml`, `qml/modals/SettingsModal.qml`, `qml/controls/ModalOverlay.qml`, `qml/Main.qml`):**
+  - Added a transparent `!` icon button (white outline on hover) in the `L1 NODE & MINER STATUS` panel opening a modular `InfoModal` (`WHAT IS IT`, `HOW IT WORKS`, `STATES`) with a `Flickable` white scrollbar, and aligned `SettingsModal.qml`'s scrollbar thumb to white (`theme.textPrimary`).
+- **External `PublicForeign` & `PrivateForeign` UX & Concise Transfer Notifications (`qml/state/TransferController.qml`, `qml/views/TransferView.qml`, `qml/modals/SettingsModal.qml`):**
+  - Preserved raw initial public keys (`PublicForeign`) and `npk:vpk` private receive keys (`PrivateForeign`) across resolution and `proposeNativeTransfer`, added equal-width `Copy Address` and `Copy Pub Key` / `Copy Priv Keys` buttons (120px) in `SettingsModal.qml`, and shortened transfer status/error messages in `TransferView.qml` and `TransferController.qml`.
+
 ## [v0.3.1] - 2026-12-02
 
 ### LGX Package Integrity Fix

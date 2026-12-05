@@ -21,13 +21,6 @@ Rectangle {
     AccountStore {
         id: accountStore
         bridge: bridge
-        onBalanceChanged: (accountId, oldBalance, newBalance) => {
-            if (typeof ledgerView !== "undefined" && ledgerView) {
-                ledgerView.markAccountPendingTransactionsConfirmed(accountId);
-                ledgerView.reconcilePendingTransactions();
-            }
-            txDetailModal.markConfirmed();
-        }
     }
 
     TransferController {
@@ -59,6 +52,10 @@ Rectangle {
         interval: 15 * 60 * 1000
         running: bridge.isInitialized && !bridge.isLocked
         onTriggered: bridge.invoke("lockWallet", [])
+    }
+
+    Component.onDestruction: {
+        idleTimer.stop();
     }
 
     MouseArea {
@@ -210,6 +207,7 @@ Rectangle {
                                 accountStore: accountStore
                                 bridgeCtrl: bridgeCtrl
                                 ledgerViewRef: ledgerView
+                                onOpenInfoModal: infoData => infoModal.showInfo(infoData)
                             }
 
                             TestimonialsView {
@@ -233,7 +231,12 @@ Rectangle {
                             Layout.preferredWidth: dashboardContainer.isNarrow ? -1 : 1
                             bridge: bridge
                             accountStore: accountStore
-                            onOpenTxDetailModal: txData => txDetailModal.inspect(txData)
+                            onOpenTxDetailModal: txData => {
+                                txDetailModal.inspect(txData);
+                                if (txData && !ledgerView.isL1BridgeTx(txData) && !/^Block #\d+$/.test(String(txData.block || ""))) {
+                                    ledgerView.reconcilePendingTransactions();
+                                }
+                            }
                             onTxStatusUpdated: (txHash, block, isPending, isFailed) => txDetailModal.updateStatus(txHash, block, isPending, isFailed)
                         }
                     }
@@ -321,5 +324,8 @@ Rectangle {
     AddTokenModal {
         id: addTokenModal
         accountStore: accountStore
+    }
+    InfoModal {
+        id: infoModal
     }
 }

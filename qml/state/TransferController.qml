@@ -12,6 +12,8 @@ Item {
     property var selectedToken: null
     property string transferMode: "pub_to_pub" // "pub_to_pub", "pub_to_priv", "priv_to_pub", "priv_to_priv"
     property string resolvedTargetId: ""
+    property string resolvedSubmitTarget: ""
+    property string resolvedRecipientKind: ""
     property string lnsStatus: "idle" // "idle", "resolving", "resolved", "invalid"
     property string lnsMessage: ""
     property int gasLimitValue: 10000000
@@ -97,6 +99,8 @@ Item {
 
     onDestinationInputChanged: {
         var trimmed = destinationInput.trim();
+        controller.resolvedSubmitTarget = "";
+        controller.resolvedRecipientKind = "";
         if (trimmed.length === 0) {
             lnsStatus = "idle";
             lnsMessage = "";
@@ -107,7 +111,7 @@ Item {
 
         if (trimmed.endsWith(".lez")) {
             lnsStatus = "resolving";
-            lnsMessage = "Resolving on-chain LNS record...";
+            lnsMessage = "Resolving .lez...";
             resolveDebounce.restart();
         } else {
             var clientRes = resolveClientSide(trimmed);
@@ -116,6 +120,7 @@ Item {
             } else {
                 lnsStatus = "idle";
                 lnsMessage = "";
+                resolvedTargetId = "";
             }
             resolveDebounce.restart();
         }
@@ -128,7 +133,11 @@ Item {
         var trimmed = (targetId || destinationInput || "").trim();
         var lower = trimmed.toLowerCase();
         var isDestPriv = false;
-        if (lower.startsWith("private/")) {
+        if (controller.resolvedRecipientKind === "private_foreign") {
+            isDestPriv = true;
+        } else if (controller.resolvedRecipientKind === "public_foreign") {
+            isDestPriv = false;
+        } else if (lower.startsWith("private/")) {
             isDestPriv = true;
         } else if (lower.startsWith("public/")) {
             isDestPriv = false;
@@ -199,6 +208,12 @@ Item {
             return;
         controller.lnsStatus = "resolved";
         controller.resolvedTargetId = res.account_id;
+        controller.resolvedRecipientKind = res.recipient_kind || "";
+        if (res.recipient_kind === "public_foreign" || res.recipient_kind === "private_foreign") {
+            controller.resolvedSubmitTarget = controller.destinationInput.trim();
+        } else {
+            controller.resolvedSubmitTarget = "";
+        }
 
         var active = accountStore ? accountStore.activeAccount : null;
         var isSenderPriv = !!(active && (active.is_private === true || active.privacy === "private"));
@@ -221,7 +236,7 @@ Item {
         if (res.label && res.label.trim().length > 0) {
             controller.lnsMessage = res.label.trim();
         } else if (destinationInput.trim().endsWith(".lez")) {
-            controller.lnsMessage = "Resolved domain: " + destinationInput.trim();
+            controller.lnsMessage = destinationInput.trim();
         } else {
             controller.lnsMessage = "";
         }
@@ -261,25 +276,33 @@ Item {
                         } else {
                             controller.lnsStatus = "invalid";
                             controller.resolvedTargetId = "";
-                            controller.lnsMessage = resName && resName.error ? resName.error : "Domain not found in LNS registry";
+                            controller.resolvedSubmitTarget = "";
+                            controller.resolvedRecipientKind = "";
+                            controller.lnsMessage = resName && resName.error ? resName.error : "Domain not found";
                             updateDefaultMode();
                         }
                     });
                 } else if (!clientRes) {
                     controller.lnsStatus = "invalid";
                     controller.resolvedTargetId = "";
-                    controller.lnsMessage = "Invalid recipient address or domain";
+                    controller.resolvedSubmitTarget = "";
+                    controller.resolvedRecipientKind = "";
+                    controller.lnsMessage = "Invalid recipient";
                     updateDefaultMode();
                 }
             } else if (input.endsWith(".lez")) {
                 controller.lnsStatus = "invalid";
                 controller.resolvedTargetId = "";
-                controller.lnsMessage = res && res.error ? res.error : "Domain not found in LNS registry";
+                controller.resolvedSubmitTarget = "";
+                controller.resolvedRecipientKind = "";
+                controller.lnsMessage = res && res.error ? res.error : "Domain not found";
                 updateDefaultMode();
             } else if (!clientRes) {
                 controller.lnsStatus = "invalid";
                 controller.resolvedTargetId = "";
-                controller.lnsMessage = res && res.error ? res.error : "Unknown destination address";
+                controller.resolvedSubmitTarget = "";
+                controller.resolvedRecipientKind = "";
+                controller.lnsMessage = res && res.error ? res.error : "Invalid recipient";
                 updateDefaultMode();
             }
         });
@@ -309,7 +332,7 @@ Item {
         if (!active) {
             return {
                 valid: false,
-                message: "No active account selected"
+                message: "No active account"
             };
         }
 
@@ -318,7 +341,7 @@ Item {
         if (isNaN(amt) || amt <= 0) {
             return {
                 valid: false,
-                message: "Enter a valid positive transfer amount"
+                message: "Enter an amount > 0"
             };
         }
 
@@ -326,14 +349,14 @@ Item {
             if (!selectedToken) {
                 return {
                     valid: false,
-                    message: "Select a valid token holding"
+                    message: "Select a token holding"
                 };
             }
             var tokBal = parseFloat(selectedToken.formatted_balance ? selectedToken.formatted_balance.replace(/,/g, "") : "0") || 0;
             if (amt > tokBal) {
                 return {
                     valid: false,
-                    message: "Insufficient token balance (" + amt + " > " + tokBal + " " + selectedToken.symbol + ")"
+                    message: "Insufficient " + selectedToken.symbol + " balance"
                 };
             }
         } else {
@@ -343,7 +366,7 @@ Item {
             if (amt > poolBal) {
                 return {
                     valid: false,
-                    message: "Insufficient " + (isSenderPriv ? "shielded" : "public") + " balance (" + amt + " > " + poolBal + " LGO)"
+                    message: "Insufficient " + (isSenderPriv ? "shielded" : "public") + " balance"
                 };
             }
         }
@@ -352,7 +375,7 @@ Item {
         if (dest.length === 0) {
             return {
                 valid: false,
-                message: "Destination address or .lez domain name is required"
+                message: "Recipient is required"
             };
         }
 
@@ -362,7 +385,7 @@ Item {
         if (cleanDestId === active.account_id && isSenderPrivMode === isDestPrivMode) {
             return {
                 valid: false,
-                message: "Self-transfer is not permitted. Please specify a different recipient address."
+                message: "Cannot send to the same account"
             };
         }
 
@@ -372,15 +395,22 @@ Item {
             if (senderBal < amt + shieldFee) {
                 return {
                     valid: false,
-                    message: "Insufficient public balance to cover shield amount + private execution fee reserve (" + shieldFee.toLocaleString() + " LGO raw units)."
+                    message: "Insufficient balance for amount + shield fee (" + shieldFee.toLocaleString() + " LGO)"
                 };
             }
+        }
+
+        if (selectedAsset === "token" && resolvedRecipientKind === "private_foreign") {
+            return {
+                valid: false,
+                message: "Private keys supported for native LEZ only"
+            };
         }
 
         if (destinationInput.trim().endsWith(".lez") && lnsStatus !== "resolved") {
             return {
                 valid: false,
-                message: "Cannot send to unverified .lez name"
+                message: "Unverified .lez domain"
             };
         }
 
@@ -434,10 +464,10 @@ Item {
                         controller.isSubmitting = false;
                         var errStr = (connRes && connRes.error) ? String(connRes.error) : "";
                         if (errStr.indexOf("WalletLocked") !== -1 || errStr.indexOf("locked") !== -1) {
-                            controller.transferFailed("Vault is locked in backend. Please unlock your keystore vault to authorize.");
+                            controller.transferFailed("Vault locked. Unlock to continue.");
                             controller.requestUnlock();
                         } else {
-                            controller.transferFailed("Unable to establish active wallet session: " + (errStr || "Unknown error"));
+                            controller.transferFailed("Session error: " + (errStr || "unknown"));
                         }
                     }
                 });
@@ -455,9 +485,14 @@ Item {
         var isSenderPriv = (transferMode === "priv_to_pub" || transferMode === "priv_to_priv");
         var targetFrom = isSenderPriv ? ("Private/" + cleanFrom) : ("Public/" + cleanFrom);
 
+        var rawInput = controller.destinationInput.trim();
+        var isForeignMaterial = (controller.resolvedSubmitTarget.length > 0) || rawInput.indexOf(":") !== -1 || rawInput.indexOf("\n") !== -1 || /^(?:0x)?[0-9a-fA-F]{66}$/.test(rawInput) || /^(?:publickey|privatekeys)\//i.test(rawInput) || /^(?:public-key|private-keys):/i.test(rawInput);
+
         var isDestPriv = (transferMode === "pub_to_priv" || transferMode === "priv_to_priv");
         var targetDest = cleanDest;
-        if (isDestPriv) {
+        if (selectedAsset !== "token" && isForeignMaterial) {
+            targetDest = controller.resolvedSubmitTarget.length > 0 ? controller.resolvedSubmitTarget : rawInput;
+        } else if (isDestPriv) {
             targetDest = "Private/" + cleanDest;
         } else if (!cleanDest.endsWith(".lez")) {
             targetDest = "Public/" + cleanDest;
@@ -516,7 +551,8 @@ Item {
                             if (statusRes.status === "submitted" && statusRes.tx_hash) {
                                 var finalTx = statusRes.tx_hash;
                                 var finalAmt = controller.amountInput;
-                                var finalDst = controller.destinationInput;
+                                var isDstPriv = (controller.transferMode === "pub_to_priv" || controller.transferMode === "priv_to_priv");
+                                var finalDst = controller.resolvedTargetId.length > 0 ? ((isDstPriv ? "Private/" : "Public/") + controller.resolvedTargetId) : controller.destinationInput;
                                 controller.isSubmitting = false;
                                 controller.lastTxHash = finalTx;
                                 controller.transferSuccess(finalTx, finalAmt, finalDst);
@@ -528,12 +564,12 @@ Item {
                             }
                             if (statusRes.status === "failed") {
                                 controller.isSubmitting = false;
-                                controller.transferFailed(statusRes.reason || "Transfer execution failed on chain");
+                                controller.transferFailed(statusRes.reason || "Execution failed");
                                 return;
                             }
                             if (statusRes.status === "rejected") {
                                 controller.isSubmitting = false;
-                                controller.transferFailed("Transfer was rejected");
+                                controller.transferFailed("Transfer rejected");
                                 return;
                             }
                         }
@@ -543,7 +579,7 @@ Item {
                             proposalStatusTimer.restart();
                         } else {
                             controller.isSubmitting = false;
-                            controller.transferFailed("Transfer timed out waiting for network confirmation");
+                            controller.transferFailed("Transfer timed out");
                             accountStore.refreshAccounts();
                             accountStore.refreshTokens();
                         }
@@ -555,7 +591,7 @@ Item {
             });
         } else {
             controller.isSubmitting = false;
-            controller.transferFailed(res && res.error ? res.error : "Transfer submission failed");
+            controller.transferFailed(res && res.error ? res.error : "Submission failed");
         }
     }
 }

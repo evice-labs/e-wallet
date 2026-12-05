@@ -7,8 +7,8 @@ Item {
     required property var accountStore
 
     // Canonical Testnet 0.4 deployment headers
-    readonly property string targetContractHeader: "Public/D7ADNV9oTPsS1qT5swbLsec4SZfsHodvJqkw4QqYGMBV"
-    readonly property string targetContract: "D7ADNV9oTPsS1qT5swbLsec4SZfsHodvJqkw4QqYGMBV"
+    readonly property string targetContractHeader: "Public/4VCQdNTLDSuex6EyVW7zGDo6EKN6C2FdA9wbYVWLWXak"
+    readonly property string targetContract: "4VCQdNTLDSuex6EyVW7zGDo6EKN6C2FdA9wbYVWLWXak"
     readonly property int maxBytes: 280
     readonly property int maxAuthorBytes: 64
 

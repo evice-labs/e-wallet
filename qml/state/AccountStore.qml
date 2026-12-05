@@ -12,10 +12,7 @@ Item {
         property string labelsJson: "{}"
         property string deletedAccountsJson: "[]"
         property string lastActiveAccountId: ""
-        property string lastKnownBalancesJson: "{}"
     }
-
-    signal balanceChanged(string accountId, real oldBalance, real newBalance)
 
     function formatThousands(val) {
         var num = Number(val);
@@ -200,14 +197,6 @@ Item {
                 var delList = Array.isArray(store.deletedAccounts) ? store.deletedAccounts : [];
                 var targetActiveId = (store.activeAccount && store.activeAccount.account_id) ? store.activeAccount.account_id : localSettings.lastActiveAccountId;
 
-                var lastKnown = {};
-                try {
-                    lastKnown = JSON.parse(localSettings.lastKnownBalancesJson) || {};
-                } catch (e) {
-                    lastKnown = {};
-                }
-                var updatedKnown = {};
-
                 for (var i = 0; i < res.accounts.length; i++) {
                     var acc = res.accounts[i];
 
@@ -228,13 +217,6 @@ Item {
                         acc.label = store.accountLabels[acc.account_id];
                     }
 
-                    // Balance change tracking
-                    var prevBal = lastKnown[acc.account_id];
-                    if (prevBal !== undefined && bal !== prevBal) {
-                        store.balanceChanged(acc.account_id, prevBal, bal);
-                    }
-                    updatedKnown[acc.account_id] = bal;
-
                     if (isPriv) {
                         privTotal += bal;
                     } else {
@@ -247,12 +229,6 @@ Item {
                         store.activeAccount = acc;
                         foundActive = true;
                     }
-                }
-
-                try {
-                    localSettings.lastKnownBalancesJson = JSON.stringify(updatedKnown);
-                } catch (e) {
-                    console.warn("[AccountStore] Failed to save lastKnownBalancesJson:", e);
                 }
 
                 // Safety check: if all accounts in keystore were filtered by deletedAccounts,

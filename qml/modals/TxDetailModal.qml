@@ -20,17 +20,6 @@ ModalOverlay {
         open();
     }
 
-    function markConfirmed() {
-        if (visible && txData) {
-            var m = Object.assign({}, txData);
-            if (!m.block || !String(m.block).startsWith("Block #")) {
-                m.block = "Block #...";
-            }
-            m.isPending = false;
-            txData = m;
-        }
-    }
-
     function updateStatus(txHash, block, isPending, isFailed) {
         if (visible && txData && txData.txHash && txHash && String(txData.txHash).trim().toLowerCase() === String(txHash).trim().toLowerCase()) {
             var m = Object.assign({}, txData);
@@ -259,7 +248,7 @@ ModalOverlay {
             if (txData.receiver && String(txData.receiver).length > 10 && txData.receiver !== "zkVM Contract") {
                 return formatCanonicalAddress(resolveFullAddress(txData.receiver), "Public/");
             }
-            return "Public/D7ADNV9oTPsS1qT5swbLsec4SZfsHodvJqkw4QqYGMBV";
+            return "Public/4VCQdNTLDSuex6EyVW7zGDo6EKN6C2FdA9wbYVWLWXak";
         }
         if (txData.category === "Testimonials" || st === "ledger") {
             return "zkVM Contract";
@@ -624,10 +613,17 @@ ModalOverlay {
                     Text {
                         text: {
                             if (!txData)
-                                return "Block #...";
+                                return "Confirmed (Syncing Height...)";
                             var bStr = String(txData.block || "");
                             if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || txData.isFailed === true) {
                                 return "Drop from mempool";
+                            }
+                            if (bStr === "L1 Submitted") {
+                                return "L1 Submitted";
+                            }
+                            var isBridge = String(txData.status || "").toLowerCase() === "channel bridge" || String(txData.route || "").toLowerCase().indexOf("logos l1") !== -1;
+                            if (bStr === "L1 Finalized" || bStr === "L1 Finalized (LEZ Credited)") {
+                                return "L1 Finalized";
                             }
                             var isPending = (txData.block === "Pending" || txData.block === "Pending Block" || txData.block === "Sequencer Pending" || txData.isPending === true);
                             if (isPending) {
@@ -639,7 +635,7 @@ ModalOverlay {
                             if (bStr && bStr !== "-" && bStr !== "Sequencer Confirmed") {
                                 return "Block #" + bStr;
                             }
-                            return "Block #...";
+                            return isBridge ? "L1 Finalized" : "Pending On-Chain";
                         }
                         color: {
                             if (!txData)
@@ -670,7 +666,15 @@ ModalOverlay {
                         Layout.fillWidth: true
                     }
                     Text {
-                        text: txData ? gasCalc.normalizeDisplay(txData.gasUsed, txData.isIncoming, txData.category, txData.status, txData.detail) : "0"
+                        text: {
+                            if (!txData)
+                                return "0";
+                            if (txData.isIncoming)
+                                return "0 (Paid by Sender)";
+                            if (txData.block && String(txData.block).startsWith("Block #") && txData.gasUsed)
+                                return String(txData.gasUsed);
+                            return gasCalc.normalizeDisplay(txData.gasUsed, txData.isIncoming, txData.category, txData.status, txData.detail);
+                        }
                         color: theme.textSecondary
                         font.family: theme.fontMono
                         font.pixelSize: theme.fontSizeSmall
