@@ -2,6 +2,15 @@
 
 All notable changes to the Wallez UI Module are documented in this file.
 
+## [v0.4.1] - 2026-12-06
+
+### Deterministic L1 ➝ LEZ Bridge Settlement Reconciliation
+- **Submission Metadata Persistence (`qml/state/FundingBridgeController.qml`, `qml/views/FundingBridgeView.qml`, `qml/views/ActivityLedgerView.qml`):**
+  - Extended `FundingBridgeController.depositSuccess` and `ActivityLedgerView.addActivity` to persist canonical `depositOpId` and `receiptAccountId` immediately when `channelDeposit` submits.
+- **Deterministic Bridge Polling & Status Badges (`qml/views/ActivityLedgerView.qml`, `qml/modals/TxDetailModal.qml`):**
+  - Routed unsettled `isL1BridgeTx` entries in `reconcilePendingTransactions` to `getBridgeDepositStatus(txHash, depositOpId)` with monotonic `setBridgeDepositStatus` updates (`L1 Submitted` ➝ `L1 Included (Awaiting Finality)` ➝ `L1 Finalized`).
+  - Rendered `L1 SUBMITTED`, `L1 INCLUDED`, and `CHANNEL BRIDGE` (`L1 Finalized`) status badges in `ActivityLedgerView.qml`, formatted `"L1 Included (Awaiting Finality)"` without a `Block #` prefix in `TxDetailModal.qml`, and removed the unused `"L1 Finalized (LEZ Credited)"` dead branch.
+
 ## [v0.4.0] - 2026-12-04
 
 ### Async Bridge, Instant Lock Hydration, Event-Driven Bridge Sync & Foreign Recipients

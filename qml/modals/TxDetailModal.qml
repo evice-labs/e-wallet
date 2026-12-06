@@ -621,8 +621,11 @@ ModalOverlay {
                             if (bStr === "L1 Submitted") {
                                 return "L1 Submitted";
                             }
+                            if (bStr === "L1 Included (Awaiting Finality)") {
+                                return "L1 Included (Awaiting Finality)";
+                            }
                             var isBridge = String(txData.status || "").toLowerCase() === "channel bridge" || String(txData.route || "").toLowerCase().indexOf("logos l1") !== -1;
-                            if (bStr === "L1 Finalized" || bStr === "L1 Finalized (LEZ Credited)") {
+                            if (bStr === "L1 Finalized") {
                                 return "L1 Finalized";
                             }
                             var isPending = (txData.block === "Pending" || txData.block === "Pending Block" || txData.block === "Sequencer Pending" || txData.isPending === true);

@@ -30,14 +30,14 @@ Card {
 
     Connections {
         target: bridgeCtrl
-        function onDepositSuccess(amount, txHash, channelId) {
+        function onDepositSuccess(amount, txHash, channelId, depositOpId, receiptAccountId) {
             if (bridgeCard.ledgerViewRef) {
                 var acc = accountStore.activeAccount;
                 var label = acc ? (acc.label || acc.account_id) : "Public Account";
                 var targetId = acc ? acc.account_id : "";
                 var cleanedAmt = String(amount).replace(/,/g, "").trim();
                 var formattedAmt = accountStore ? accountStore.formatThousands(cleanedAmt) : cleanedAmt;
-                bridgeCard.ledgerViewRef.addActivity(label, "Channel Bridge", "Transfers", "+" + formattedAmt, "L1 → LEZ Deposit (Awaiting L1 Finality)", true, txHash || "L1 Submitted", "L1 Gas", "L1 Submitted", "Logos L1 ➝ LEZ Channel", targetId, "0");
+                bridgeCard.ledgerViewRef.addActivity(label, "Channel Bridge", "Transfers", "+" + formattedAmt, "L1 → LEZ Deposit (Awaiting L1 Finality)", true, txHash || "L1 Submitted", "L1 Gas", "L1 Submitted", "Logos L1 ➝ LEZ Channel", targetId, "0", "", "", depositOpId || "", receiptAccountId || "");
             }
         }
     }
