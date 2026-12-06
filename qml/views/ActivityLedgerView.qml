@@ -248,7 +248,7 @@ Card {
         return sign + accountStore.formatThousands(rawNum) + tokenSymbol;
     }
 
-    function addActivity(name, status, category, amount, detail, isIncoming, txHash, gasUsed, block, route, targetAccountId, gasLimit, sender, receiver) {
+    function addActivity(name, status, category, amount, detail, isIncoming, txHash, gasUsed, block, route, targetAccountId, gasLimit, sender, receiver, depositOpId, receiptAccountId) {
         var formattedAmount = formatActivityAmount(amount || "0");
         var nowMs = Date.now();
         var nowDetailed = formatUtcDateTime(nowMs);
@@ -282,7 +282,9 @@ Card {
             route: route || (isIncoming ? "External → Internal" : "Internal → On-Chain"),
             accountId: cleanAcc || activeId,
             sender: sender || (isIncoming ? "External Sender" : (cleanAcc || activeId)),
-            receiver: receiver || (!isIncoming ? (name || "Destination Address") : (cleanAcc || activeId))
+            receiver: receiver || (!isIncoming ? (name || "Destination Address") : (cleanAcc || activeId)),
+            depositOpId: depositOpId || "",
+            receiptAccountId: receiptAccountId || ""
         };
 
         var list = [item];
@@ -324,12 +326,12 @@ Card {
         var seen = ({});
         for (var i = 0; i < rawTransactions.length; i++) {
             var item = rawTransactions[i];
-            if (!item || item.isFailed === true || isL1BridgeTx(item))
+            if (!item || item.isFailed === true)
                 continue;
             if (!item.txHash || item.txHash.length !== 64 || item.txHash.indexOf("-") !== -1)
                 continue;
             var bStr = String(item.block || "");
-            var isSettled = /^Block #\d+$/.test(bStr);
+            var isSettled = isL1BridgeTx(item) ? (bStr === "L1 Finalized" || (item.isPending === false && bStr.indexOf("Finalized") !== -1)) : /^Block #\d+$/.test(bStr);
             if (!isSettled) {
                 var key = String(item.txHash).trim().toLowerCase();
                 if (!seen[key]) {
@@ -387,6 +389,59 @@ Card {
         }
     }
 
+    function setBridgeDepositStatus(txHash, blockStr, isPending, depositOpId, receiptAccountId) {
+        if (!txHash)
+            return;
+        var changed = false;
+        var updated = [];
+        var targetLower = String(txHash).trim().toLowerCase();
+        for (var i = 0; i < rawTransactions.length; i++) {
+            var item = Object.assign({}, rawTransactions[i]);
+            if (item.txHash && String(item.txHash).trim().toLowerCase() === targetLower) {
+                if (item.block === "L1 Finalized" && item.isPending === false) {
+                    updated.push(item);
+                    continue;
+                }
+                if (item.block !== blockStr || item.isPending !== !!isPending || item.isFailed !== false) {
+                    item.block = blockStr;
+                    item.isPending = !!isPending;
+                    item.isFailed = false;
+                    changed = true;
+                }
+                if (depositOpId && item.depositOpId !== depositOpId) {
+                    item.depositOpId = depositOpId;
+                    changed = true;
+                }
+                if (receiptAccountId && item.receiptAccountId !== receiptAccountId) {
+                    item.receiptAccountId = receiptAccountId;
+                    changed = true;
+                }
+            }
+            updated.push(item);
+        }
+        if (changed) {
+            saveTransactions(updated);
+            txStatusUpdated(txHash, blockStr, !!isPending, false);
+            if (!isPending && accountStore) {
+                accountStore.refreshAccounts();
+            }
+        }
+    }
+
+    function checkBridgeDepositStatus(txHash, depositOpId, callback) {
+        if (!txHash || txHash.length !== 64 || !bridge) {
+            if (callback)
+                callback(null);
+            return;
+        }
+
+        bridge.invoke("getBridgeDepositStatus", [txHash, depositOpId || ""], function (res) {
+            if (callback) {
+                callback(res);
+            }
+        });
+    }
+
     function reconcilePendingTransactions() {
         if (isReconciling || !bridge || !bridge.isInitialized || bridge.isLocked)
             return;
@@ -412,22 +467,33 @@ Card {
             var cand = queue.shift();
             var txHash = cand.txHash;
 
-            checkTransactionStatus(txHash, function (res) {
-                if (res && res.status === "confirmed" && (res.block_id !== undefined && res.block_id !== null)) {
-                    ledgerCard.setTransactionStatus(txHash, "Block #" + res.block_id, false, false, res.fee_paid);
-                } else if (res && res.status === "failed") {
-                    var failBlock = (res.block_id !== undefined && res.block_id !== null) ? ("Reverted (Block #" + res.block_id + ")") : "Failed on-chain";
-                    ledgerCard.setTransactionStatus(txHash, failBlock, false, true, res.fee_paid);
-                } else if (res && (res.status === "dropped" || res.status === "rejected" || res.status === "invalid")) {
-                    ledgerCard.setTransactionStatus(txHash, "Drop from mempool", false, true, null);
-                } else if (res && res.ok === false && res.error) {
-                    var errStr = String(res.error);
-                    if (errStr.indexOf("TransactionRejected") !== -1 || errStr.indexOf("DropFromMempool") !== -1 || errStr.indexOf("InvalidTransaction") !== -1) {
-                        ledgerCard.setTransactionStatus(txHash, "Drop from mempool", false, true, null);
+            if (isL1BridgeTx(cand)) {
+                checkBridgeDepositStatus(txHash, cand.depositOpId || "", function (res) {
+                    if (res && res.status === "finalized") {
+                        ledgerCard.setBridgeDepositStatus(txHash, "L1 Finalized", false, res.deposit_op_id, res.receipt_account_id);
+                    } else if (res && res.status === "l1_included") {
+                        ledgerCard.setBridgeDepositStatus(txHash, "L1 Included (Awaiting Finality)", true, res.deposit_op_id, res.receipt_account_id);
                     }
-                }
-                step();
-            });
+                    step();
+                });
+            } else {
+                checkTransactionStatus(txHash, function (res) {
+                    if (res && res.status === "confirmed" && (res.block_id !== undefined && res.block_id !== null)) {
+                        ledgerCard.setTransactionStatus(txHash, "Block #" + res.block_id, false, false, res.fee_paid);
+                    } else if (res && res.status === "failed") {
+                        var failBlock = (res.block_id !== undefined && res.block_id !== null) ? ("Reverted (Block #" + res.block_id + ")") : "Failed on-chain";
+                        ledgerCard.setTransactionStatus(txHash, failBlock, false, true, res.fee_paid);
+                    } else if (res && (res.status === "dropped" || res.status === "rejected" || res.status === "invalid")) {
+                        ledgerCard.setTransactionStatus(txHash, "Drop from mempool", false, true, null);
+                    } else if (res && res.ok === false && res.error) {
+                        var errStr = String(res.error);
+                        if (errStr.indexOf("TransactionRejected") !== -1 || errStr.indexOf("DropFromMempool") !== -1 || errStr.indexOf("InvalidTransaction") !== -1) {
+                            ledgerCard.setTransactionStatus(txHash, "Drop from mempool", false, true, null);
+                        }
+                    }
+                    step();
+                });
+            }
         }
 
         step();
@@ -614,6 +680,12 @@ Card {
                                             if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || modelData.isFailed === true) {
                                                 return "DROP FROM MEMPOOL";
                                             }
+                                            if (bStr === "L1 Included (Awaiting Finality)") {
+                                                return "L1 INCLUDED";
+                                            }
+                                            if (bStr === "L1 Submitted") {
+                                                return "L1 SUBMITTED";
+                                            }
                                             if (modelData.isPending === true || bStr === "Pending" || bStr === "Pending Block" || bStr === "Sequencer Pending") {
                                                 return "PENDING";
                                             }
@@ -624,7 +696,7 @@ Card {
                                             if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || modelData.isFailed === true) {
                                                 return theme.statusDanger;
                                             }
-                                            if (modelData.isPending === true || bStr === "Pending" || bStr === "Pending Block" || bStr === "Sequencer Pending") {
+                                            if (modelData.isPending === true || bStr === "Pending" || bStr === "Pending Block" || bStr === "Sequencer Pending" || bStr === "L1 Submitted" || bStr === "L1 Included (Awaiting Finality)") {
                                                 return theme.accentOrange;
                                             }
                                             return ledgerCard.statusColor(modelData.status);

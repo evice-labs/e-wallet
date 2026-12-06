@@ -23,7 +23,7 @@ Item {
         return (!isNaN(num) && num > 0) || claimableTickets > 0;
     }
 
-    signal depositSuccess(string amount, string txHash, string channelId)
+    signal depositSuccess(string amount, string txHash, string channelId, string depositOpId, string receiptAccountId)
     signal depositFailed(string reason)
 
     Component.onCompleted: {
@@ -268,13 +268,15 @@ Item {
             if (res && res.ok) {
                 var txHash = res.tx_hash || "";
                 var channelId = res.channel_id || "";
+                var depositOpId = res.deposit_op_id || "";
+                var receiptAccountId = res.receipt_account_id || "";
                 var creditedRaw = res.amount_deposited || "0";
                 var creditedFormatted = accountStore ? accountStore.formatThousands(creditedRaw) : String(creditedRaw);
                 ctrl.statusMessage = "Bridge submitted (" + creditedFormatted + " LOGOS)";
                 ctrl.isSuccessStatus = true;
                 accountStore.refreshAccounts();
                 ctrl.checkPowStatus();
-                ctrl.depositSuccess(creditedFormatted, txHash, channelId);
+                ctrl.depositSuccess(creditedFormatted, txHash, channelId, depositOpId, receiptAccountId);
                 if (callback)
                     callback(res);
             } else {
