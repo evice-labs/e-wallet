@@ -2,6 +2,12 @@
 
 All notable changes to the Wallez UI Module are documented in this file.
 
+## [v0.4.2] - 2026-12-07
+
+### Multi-Actor Public Transaction Approval Label
+- **Approval Modal (`qml/modals/ApprovalModal.qml`):**
+  - Added `"Propose • Multi-Actor Pub Tx"` scope badge formatting for `request_kind: "pub_tx"` requests submitted via `proposePubTx`.
+
 ## [v0.4.1] - 2026-12-06
 
 ### Deterministic L1 ➝ LEZ Bridge Settlement Reconciliation

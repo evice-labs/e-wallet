@@ -48,6 +48,8 @@ ModalOverlay {
             return "Propose • Native Transfer";
         if (rk === "token_transfer")
             return "Propose • Token Transfer";
+        if (rk === "pub_tx")
+            return "Propose • Multi-Actor Pub Tx";
         return "Propose • Contract Call";
     }
 
