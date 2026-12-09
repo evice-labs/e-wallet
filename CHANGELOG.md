@@ -2,6 +2,19 @@
 
 All notable changes to the Wallez UI Module are documented in this file.
 
+## [v0.4.3] - 2026-12-09
+
+### Encrypted Recovery Phrase Reveal & Backup Status UX
+- **Recovery Phrase Reveal Modal & Shared Grid (`qml/controls/SeedPhraseGrid.qml`, `qml/modals/RevealSeedModal.qml`, `qml/views/OnboardingView.qml`):**
+  - Extracted reusable `SeedPhraseGrid.qml` control shared by `OnboardingView.qml` and `RevealSeedModal.qml`, and cleared transient passwords/words from QML state upon completing onboarding (`finishOnboarding()`).
+  - Added `RevealSeedModal.qml` with a master-passphrase verification gate (`exportMnemonic`), encrypted phrase grid presentation, `"Done"` primary action (persisting `setSeedBackedUp(true)` if previously unconfirmed), and automatic memory/input clearing when closed or locked.
+- **Backup Status Banner & Settings Integration (`qml/views/SeedBackupBanner.qml`, `qml/state/WalletBridge.qml`, `qml/modals/SettingsModal.qml`, `qml/Main.qml`):**
+  - Extended `WalletBridge.qml` with `hasSeedVault`, `seedBackedUp`, `needsSeedBackupNotice`, and `refreshSdkInfo()` sync across startup, unlock, create, restore, and `setSeedBackedUp`.
+  - Added `SeedBackupBanner.qml` on the dashboard (shown when `needsSeedBackupNotice` is active) and a **Recovery Phrase** status row (`Backed up` / `Not backed up yet` / `Legacy`) with inline clickable `Show Seed` / `Back Up` action text inside `SettingsModal.qml`.
+  - Aligned the **Vault Password** `Change` button vertically centered in `SettingsModal.qml` and fixed word-count error copy in `RestoreWalletModal.qml`.
+- **Module Version Bump (`metadata.json`):**
+  - Bumped module version in `metadata.json` to `0.4.3`.
+
 ## [v0.4.2] - 2026-12-07
 
 ### Multi-Actor Public Transaction Approval Label
