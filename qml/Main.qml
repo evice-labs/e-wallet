@@ -108,6 +108,13 @@ Rectangle {
         readonly property real computedRow1H: isFlexible ? (height - 12) * 0.40 : 285
         readonly property real computedRow2H: isFlexible ? (height - 12) * 0.60 : 410
 
+        SeedBackupBanner {
+            Layout.fillWidth: true
+            Layout.bottomMargin: 10
+            visible: bridge.needsSeedBackupNotice
+            onOpenBackupModal: revealSeedModal.open()
+        }
+
         // SCROLLABLE BODY CONTAINER
         Item {
             Layout.fillWidth: true
@@ -295,6 +302,11 @@ Rectangle {
         accountStore: accountStore
         onOpenRestoreWalletModal: restoreWalletModal.open()
         onOpenIdentityModal: identityModal.open()
+        onOpenRevealSeedModal: revealSeedModal.open()
+    }
+    RevealSeedModal {
+        id: revealSeedModal
+        bridge: bridge
     }
     ProfileModal {
         id: profileModal

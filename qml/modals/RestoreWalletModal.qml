@@ -104,7 +104,7 @@ ModalOverlay {
         var words = m.length > 0 ? m.split(/\s+/) : [];
         var validCounts = [12, 15, 18, 21, 24];
         if (validCounts.indexOf(words.length) === -1) {
-            modal.errorMessage = "Mnemonic phrase must be 15 words (got " + words.length + ")";
+            modal.errorMessage = "Mnemonic phrase must be 12, 15, 18, 21, or 24 words (got " + words.length + ")";
             return;
         }
 

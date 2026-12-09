@@ -18,6 +18,23 @@ Rectangle {
     property var mnemonicWords: []
     property string errorMessage: ""
     property bool isCreating: false
+    property bool isConfirmingBackup: false
+
+    function finishOnboarding() {
+        onboardingView.mnemonicWords = [];
+        onboardingView.masterPassword = "";
+        onboardingView.errorMessage = "";
+        pass1.text = "";
+        pass2.text = "";
+        onboardingView.currentStep = 1;
+        bridge.isInitialized = true;
+        bridge.isLocked = false;
+        bridge.ensureActiveSession(function () {
+            accountStore.refreshAccounts();
+            accountStore.refreshTokens();
+            bridge.walletStateChanged();
+        });
+    }
 
     Theme {
         id: theme
@@ -288,61 +305,46 @@ Rectangle {
                         wrapMode: Text.WordWrap
                     }
 
-                    InsetPanel {
+                    SeedPhraseGrid {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.max(180, seedGrid.implicitHeight + 32)
+                        words: onboardingView.mnemonicWords
+                    }
 
-                        GridLayout {
-                            id: seedGrid
-                            anchors.centerIn: parent
-                            columns: 3
-                            rowSpacing: 12
-                            columnSpacing: 24
-
-                            Repeater {
-                                model: onboardingView.mnemonicWords
-                                delegate: Row {
-                                    Layout.preferredWidth: 120
-                                    Layout.alignment: Qt.AlignVCenter | Qt.AlignLeft
-                                    spacing: 6
-                                    Text {
-                                        text: (index + 1) + "."
-                                        color: theme.textMuted
-                                        font.family: theme.fontMono
-                                        font.pixelSize: theme.fontSizeSmall
-                                        width: 24
-                                        horizontalAlignment: Text.AlignRight
-                                    }
-                                    Text {
-                                        text: modelData
-                                        color: theme.textPrimary
-                                        font.family: theme.fontMono
-                                        font.pixelSize: theme.fontSizeBody
-                                        font.weight: Font.Bold
-                                    }
-                                }
-                            }
-                        }
+                    Text {
+                        visible: onboardingView.errorMessage.length > 0
+                        Layout.fillWidth: true
+                        text: onboardingView.errorMessage
+                        color: theme.statusDanger
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontSizeSmall
+                        wrapMode: Text.WordWrap
                     }
 
                     RowLayout {
                         Layout.fillWidth: true
+                        spacing: 12
 
                         Item {
                             Layout.fillWidth: true
                         }
 
                         Button {
-                            text: "I Have Saved My Seed Phrase"
+                            text: onboardingView.isConfirmingBackup ? "Saving..." : "I Have Saved My Seed Phrase"
                             isPrimary: true
                             isFlat: true
+                            enabled: !onboardingView.isConfirmingBackup
                             onClicked: {
-                                bridge.isInitialized = true;
-                                bridge.isLocked = false;
-                                bridge.ensureActiveSession(function () {
-                                    accountStore.refreshAccounts();
-                                    accountStore.refreshTokens();
-                                    bridge.walletStateChanged();
+                                onboardingView.errorMessage = "";
+                                onboardingView.isConfirmingBackup = true;
+                                bridge.invoke("setSeedBackedUp", [true], function (res) {
+                                    onboardingView.isConfirmingBackup = false;
+                                    if (res && res.ok) {
+                                        bridge.hasSeedVault = true;
+                                        bridge.seedBackedUp = true;
+                                        onboardingView.finishOnboarding();
+                                    } else {
+                                        onboardingView.errorMessage = (res && res.error) ? String(res.error) : "Failed to save backup status";
+                                    }
                                 });
                             }
                         }
