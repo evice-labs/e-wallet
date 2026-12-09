@@ -32,7 +32,7 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
 ## Implemented Workspaces & Feature Domains
 
 ### 1. Hardware Keystore & Vault Lifecycle
-- **BIP-39 Mnemonic Management.** Create fresh BIP-39 recovery phrases (`OnboardingView.qml`) or restore existing vaults with interactive 12/15/18/21/24-word seed verification (`RestoreWalletModal.qml`).
+- **BIP-39 Mnemonic Management & Encrypted Reveal.** Create fresh 24-word BIP-39 recovery phrases (`OnboardingView.qml`), restore existing vaults with interactive 12/15/18/21/24-word seed verification (`RestoreWalletModal.qml`), inspect saved recovery phrases anytime via master-password verification (`RevealSeedModal.qml` backed by encrypted `seed_vault.json`), and surface unbacked-up vault reminders (`SeedBackupBanner.qml` when `has_seed_vault && !seed_backed_up`) while handling legacy keystores cleanly.
 - **Argon2id Vault Protection.** Authenticated encryption using AES-256-GCM. Features instant tactile lock and unlock flows (`LockScreenView.qml`).
 - **Session Auto-Lock.** Automatic idle timeout clearing volatile cryptographic credentials and revoking active dApp sessions from memory upon inactivity.
 
@@ -83,7 +83,7 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
   - **Danger Zone (Account Deletion):** Secure inline confirmation with automatic fallback account selection and dashboard redirection.
   - **Master Vault Password Change:** Re-encrypt the Argon2id keystore with new passphrase credentials directly from the settings interface.
   - **Event-Driven Connected dApp Session Management:** Automatically refreshes active external dApp sessions on modal visibility, wallet state changes, and application focus without background polling timers, displaying full untruncated `session_id`s with 1-click session revocation.
-  - **Storage Telemetry & Keystore Actions:** Instant copy for on-disk vault storage locations, seed phrase restore triggers, and quick access to ZK identity accountability.
+  - **Storage Telemetry, Recovery Phrase Reveal & Keystore Actions:** Copy on-disk vault storage locations, check **Recovery Phrase** backup status (`Backed up` / `Not backed up yet` / `Legacy`), reveal encrypted phrases via password-gated `RevealSeedModal.qml`, restore vaults from seed phrase, and open ZK identity accountability.
   - **Synchronized Scrollbar Navigation:** Integrated static scroll track with a white (`theme.textPrimary`) thumb matching `InfoSections.qml`, providing effortless navigation across all settings categories.
 
 ### 8. Informed Consent dApp Approvals & Program Source Verification
@@ -130,6 +130,7 @@ e-wallet-ui/
 │   │   ├── TextField.qml           # Recessed input field with focus glow
 │   │   ├── SegmentedBar.qml        # Inset capsule for tactile multi-tab selections
 │   │   ├── TabButton.qml           # Segmented tactile tab switch button
+│   │   ├── SeedPhraseGrid.qml      # Reusable numbered 2/3-column recovery phrase grid
 │   │   ├── ModalOverlay.qml        # Tactile modal dialog backdrop & card
 │   │   └── qmldir
 │   ├── state/                      # State & IPC controllers (Logic Layer)
@@ -149,9 +150,13 @@ e-wallet-ui/
 │   │   ├── ActivityLedgerView.qml  # Filterable transaction ledger & real-time telemetry (7 items)
 │   │   ├── OnboardingView.qml      # Initial vault onboarding & seed phrase setup screen
 │   │   ├── LockScreenView.qml      # Argon2id vault unlock & lock screen
+│   │   ├── SeedBackupBanner.qml    # Dashboard reminder banner when recovery phrase is not backed up
+│   │   ├── InfoSections.qml        # Modular documentation sections for InfoModal
+│   │   ├── infoContent.js          # Static L1 node & EmPoWer miner reference content
 │   │   └── qmldir
 │   └── modals/                     # Interactive modal dialogs (Overlay Layer)
 │       ├── RestoreWalletModal.qml  # Seed phrase import & recovery
+│       ├── RevealSeedModal.qml     # Master-password-gated encrypted recovery phrase viewer
 │       ├── CreateAccountModal.qml  # Public Unshielded / Private Shielded account creator with privacy context
 │       ├── ApprovalModal.qml       # dApp permission & effect simulation consent modal
 │       ├── IdentityModal.qml       # Zero-knowledge identity commitment, nullifiers & BIP-340 Schnorr
@@ -159,6 +164,7 @@ e-wallet-ui/
 │       ├── SettingsModal.qml       # Comprehensive account config, renaming, deletion, password change & permissions
 │       ├── TxDetailModal.qml       # Detailed on-chain transaction telemetry & block inspector
 │       ├── AddTokenModal.qml       # Custom Logos Token Program holding registration modal
+│       ├── InfoModal.qml           # Scrollable contextual information modal
 │       └── qmldir
 └── .github/workflows/              # Continuous integration pipelines
     ├── ci-linux.yml                # Linux Nix build & QML architecture verification
