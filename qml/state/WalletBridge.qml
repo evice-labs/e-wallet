@@ -14,6 +14,9 @@ Item {
     readonly property bool isHostAvailable: typeof logos !== "undefined" && (typeof logos.callModuleAsync === "function" || typeof logos.callModule === "function")
     property bool isInitialized: bridgeCache.hadWallet
     property bool isLocked: true
+    property bool hasSeedVault: false
+    property bool seedBackedUp: false
+    readonly property bool needsSeedBackupNotice: isInitialized && !isLocked && hasSeedVault && !seedBackedUp
     property bool _destroyed: false
 
     // Ephemeral internal session handle; invalidated on backend restart or lock
@@ -111,17 +114,35 @@ Item {
         });
     }
 
+    function _applySdkInfo(res) {
+        var isInit = (res.wallet_initialized !== undefined) ? !!res.wallet_initialized : (res.initialized !== undefined ? !!res.initialized : false);
+        var isLock = (res.wallet_locked !== undefined) ? !!res.wallet_locked : (res.locked !== undefined ? !!res.locked : true);
+        bridge.isInitialized = isInit;
+        bridgeCache.hadWallet = isInit;
+        bridge.isLocked = isLock;
+        bridge.hasSeedVault = !!res.has_seed_vault;
+        bridge.seedBackedUp = !!res.seed_backed_up;
+        if (res.network) {
+            bridge.currentNetwork = res.network;
+        }
+    }
+
+    function refreshSdkInfo(callback) {
+        _callRaw("getSdkInfo", [], function (rawRes) {
+            var res = parseJsonResult(rawRes);
+            if (res && res.ok) {
+                _applySdkInfo(res);
+                bridge.walletStateChanged();
+            }
+            if (callback)
+                callback(res);
+        });
+    }
+
     function fetchSdkInfoAndSession() {
         invoke("getSdkInfo", [], function (res) {
             if (res && res.ok) {
-                var isInit = (res.wallet_initialized !== undefined) ? !!res.wallet_initialized : (res.initialized !== undefined ? !!res.initialized : false);
-                var isLock = (res.wallet_locked !== undefined) ? !!res.wallet_locked : (res.locked !== undefined ? !!res.locked : true);
-                bridge.isInitialized = isInit;
-                bridgeCache.hadWallet = isInit;
-                bridge.isLocked = isLock;
-                if (res.network) {
-                    bridge.currentNetwork = res.network;
-                }
+                _applySdkInfo(res);
                 if (bridge.isInitialized && !bridge.isLocked) {
                     ensureActiveSession(function () {
                         bridge.walletStateChanged();
@@ -133,6 +154,8 @@ Item {
                 bridge.isInitialized = false;
                 bridgeCache.hadWallet = false;
                 bridge.isLocked = true;
+                bridge.hasSeedVault = false;
+                bridge.seedBackedUp = false;
                 bridge.walletStateChanged();
             }
         });
@@ -206,7 +229,7 @@ Item {
             onDone(syncResult);
     }
 
-    function _finalizeInvoke(method, parsed, callback) {
+    function _finalizeInvoke(method, args, parsed, callback) {
         if (bridge._destroyed)
             return;
         if (parsed && parsed.ok === false) {
@@ -217,12 +240,26 @@ Item {
                 bridge.isInitialized = true;
                 bridgeCache.hadWallet = true;
                 bridge.isLocked = false;
+                if (method === "restoreWallet") {
+                    bridge.hasSeedVault = true;
+                    bridge.seedBackedUp = true;
+                }
                 bridge.ensureActiveSession(function () {
-                    if (!bridge._destroyed)
+                    if (bridge._destroyed)
+                        return;
+                    if (method === "unlockWallet") {
+                        bridge.refreshSdkInfo();
+                    } else {
                         bridge.walletStateChanged();
+                    }
                 });
             } else if (method === "createWallet") {
                 bridgeCache.hadWallet = true;
+                bridge.hasSeedVault = true;
+                bridge.seedBackedUp = false;
+            } else if (method === "setSeedBackedUp") {
+                bridge.seedBackedUp = !!(args && args.length > 0 && args[0]);
+                bridge.walletStateChanged();
             } else if (method === "lockWallet") {
                 bridge.isLocked = true;
                 bridge.activeSessionId = "";
@@ -264,10 +301,10 @@ Item {
                                         message: "Keystore unlocked and engine initialized"
                                     };
                                 }
-                                _finalizeInvoke(method, unlockParsed, callback);
+                                _finalizeInvoke(method, args, unlockParsed, callback);
                             });
                         } else {
-                            _finalizeInvoke(method, {
+                            _finalizeInvoke(method, args, {
                                 ok: false,
                                 error: "Incorrect master password or decryption failed"
                             }, callback);
@@ -283,10 +320,10 @@ Item {
                         var initParsedRest = parseJsonResult(initRawRest);
                         if (initParsedRest && initParsedRest.ok === true) {
                             _callRaw("restoreWallet", [mnem, newPass], function (restRaw) {
-                                _finalizeInvoke(method, parseJsonResult(restRaw), callback);
+                                _finalizeInvoke(method, args, parseJsonResult(restRaw), callback);
                             });
                         } else {
-                            _finalizeInvoke(method, parsed, callback);
+                            _finalizeInvoke(method, args, parsed, callback);
                         }
                     });
                     return;
@@ -298,16 +335,16 @@ Item {
                         var initParsedCreate = parseJsonResult(initRawCreate);
                         if (initParsedCreate && initParsedCreate.ok === true) {
                             _callRaw("createWallet", [createPass], function (createRaw) {
-                                _finalizeInvoke(method, parseJsonResult(createRaw), callback);
+                                _finalizeInvoke(method, args, parseJsonResult(createRaw), callback);
                             });
                         } else {
-                            _finalizeInvoke(method, parsed, callback);
+                            _finalizeInvoke(method, args, parsed, callback);
                         }
                     });
                     return;
                 }
 
-                _finalizeInvoke(method, parsed, callback);
+                _finalizeInvoke(method, args, parsed, callback);
             });
         } catch (err) {
             var errStr = String(err);
