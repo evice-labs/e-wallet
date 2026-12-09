@@ -11,6 +11,7 @@ ModalOverlay {
 
     signal openRestoreWalletModal
     signal openIdentityModal
+    signal openRevealSeedModal
 
     property bool isEditingName: false
     property string newNameInput: ""
@@ -437,17 +438,16 @@ ModalOverlay {
                             }
 
                             // 3. CHANGE VAULT PASSWORD
-                            ColumnLayout {
+                            RowLayout {
                                 Layout.fillWidth: true
                                 visible: !modal.isChangingPassword
-                                spacing: 4
+                                spacing: 8
 
-                                RowLayout {
+                                ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: 8
+                                    spacing: 2
 
                                     Text {
-                                        Layout.fillWidth: true
                                         text: "Vault Password"
                                         color: theme.textPrimary
                                         font.family: theme.fontFamily
@@ -455,24 +455,26 @@ ModalOverlay {
                                         font.weight: Font.DemiBold
                                     }
 
-                                    Button {
-                                        text: "Change"
-                                        isCompact: true
-                                        customHeight: 26
-                                        customWidth: 78
-                                        onClicked: {
-                                            modal.passwordChangeError = "";
-                                            modal.passwordChangeSuccess = "";
-                                            modal.isChangingPassword = true;
-                                        }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: "Master encryption passphrase protecting your keystore"
+                                        color: theme.textMuted
+                                        font.family: theme.fontFamily
+                                        font.pixelSize: theme.fontSizeTiny
+                                        elide: Text.ElideRight
                                     }
                                 }
 
-                                Text {
-                                    text: "Master encryption passphrase protecting your keystore"
-                                    color: theme.textMuted
-                                    font.family: theme.fontFamily
-                                    font.pixelSize: theme.fontSizeTiny
+                                Button {
+                                    text: "Change"
+                                    isCompact: true
+                                    customHeight: 26
+                                    customWidth: 78
+                                    onClicked: {
+                                        modal.passwordChangeError = "";
+                                        modal.passwordChangeSuccess = "";
+                                        modal.isChangingPassword = true;
+                                    }
                                 }
                             }
 
@@ -919,8 +921,100 @@ ModalOverlay {
                                 }
                             }
 
+                            // Recovery Phrase Backup Section
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: seedBackupRow.implicitHeight + 16
+                                radius: theme.radiusSmall
+                                color: modal.bridge.hasSeedVault && !modal.bridge.seedBackedUp ? Qt.rgba(theme.accentOrange.r, theme.accentOrange.g, theme.accentOrange.b, 0.10) : theme.bgSurfaceSubtle
+                                border.color: modal.bridge.hasSeedVault && !modal.bridge.seedBackedUp ? Qt.rgba(theme.accentOrange.r, theme.accentOrange.g, theme.accentOrange.b, 0.35) : "transparent"
+                                border.width: modal.bridge.hasSeedVault && !modal.bridge.seedBackedUp ? 1 : 0
+
+                                RowLayout {
+                                    id: seedBackupRow
+                                    anchors.fill: parent
+                                    anchors.margins: 10
+                                    spacing: 10
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 3
+
+                                        RowLayout {
+                                            spacing: 6
+
+                                            Text {
+                                                text: "Recovery Phrase"
+                                                color: theme.textPrimary
+                                                font.family: theme.fontFamily
+                                                font.pixelSize: theme.fontSizeSmall
+                                                font.weight: Font.DemiBold
+                                            }
+
+                                            Rectangle {
+                                                implicitWidth: seedBadgeText.implicitWidth + 10
+                                                implicitHeight: 18
+                                                radius: theme.radiusTiny
+                                                color: {
+                                                    if (!modal.bridge.hasSeedVault)
+                                                        return theme.bgSurfaceElevated;
+                                                    return modal.bridge.seedBackedUp ? Qt.rgba(theme.statusSuccess.r, theme.statusSuccess.g, theme.statusSuccess.b, 0.16) : Qt.rgba(theme.accentOrange.r, theme.accentOrange.g, theme.accentOrange.b, 0.20);
+                                                }
+
+                                                Text {
+                                                    id: seedBadgeText
+                                                    anchors.centerIn: parent
+                                                    text: !modal.bridge.hasSeedVault ? "Legacy" : (modal.bridge.seedBackedUp ? "Backed up" : "Not backed up yet")
+                                                    color: !modal.bridge.hasSeedVault ? theme.textMuted : (modal.bridge.seedBackedUp ? theme.statusSuccess : theme.accentOrange)
+                                                    font.family: theme.fontMono
+                                                    font.pixelSize: theme.fontSizeTiny
+                                                    font.weight: Font.Medium
+                                                }
+                                            }
+                                        }
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: !modal.bridge.hasSeedVault ? "Created before encrypted phrase storage; back up wallet_storage.json offline." : (modal.bridge.seedBackedUp ? "View your encrypted recovery phrase with your master password." : "Your recovery phrase has not been marked as backed up yet.")
+                                            color: theme.textMuted
+                                            font.family: theme.fontFamily
+                                            font.pixelSize: theme.fontSizeTiny
+                                            wrapMode: Text.WordWrap
+                                        }
+                                    }
+
+                                    Item {
+                                        visible: modal.bridge.hasSeedVault
+                                        Layout.alignment: Qt.AlignVCenter
+                                        implicitWidth: showSeedText.implicitWidth + 8
+                                        implicitHeight: showSeedText.implicitHeight + 8
+
+                                        Text {
+                                            id: showSeedText
+                                            anchors.centerIn: parent
+                                            text: modal.bridge.seedBackedUp ? "Show Seed" : "Back Up"
+                                            color: !modal.bridge.seedBackedUp ? (showSeedMouse.containsMouse ? theme.textPrimary : theme.accentOrange) : (showSeedMouse.containsMouse ? theme.textPrimary : theme.statusPublic)
+                                            font.family: theme.fontFamily
+                                            font.pixelSize: theme.fontSizeSmall
+                                            font.underline: showSeedMouse.containsMouse
+                                        }
+
+                                        MouseArea {
+                                            id: showSeedMouse
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                modal.close();
+                                                modal.openRevealSeedModal();
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
                             Text {
-                                text: "To back up your wallet, safely copy wallet_storage.json or back up your 12-word seed phrase offline."
+                                text: "To back up your wallet, safely copy wallet_storage.json or back up your recovery phrase offline."
                                 color: theme.textMuted
                                 font.family: theme.fontFamily
                                 font.pixelSize: theme.fontSizeTiny

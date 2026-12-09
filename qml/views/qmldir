@@ -6,4 +6,5 @@ TransferView 1.0 TransferView.qml
 FundingBridgeView 1.0 FundingBridgeView.qml
 TestimonialsView 1.0 TestimonialsView.qml
 ActivityLedgerView 1.0 ActivityLedgerView.qml
+SeedBackupBanner 1.0 SeedBackupBanner.qml
 InfoSections 1.0 InfoSections.qml

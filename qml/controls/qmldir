@@ -5,4 +5,5 @@ InsetPanel 1.0 InsetPanel.qml
 TextField 1.0 TextField.qml
 TabButton 1.0 TabButton.qml
 SegmentedBar 1.0 SegmentedBar.qml
+SeedPhraseGrid 1.0 SeedPhraseGrid.qml
 ModalOverlay 1.0 ModalOverlay.qml
