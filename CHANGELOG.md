@@ -2,6 +2,17 @@
 
 All notable changes to the Wallez UI Module are documented in this file.
 
+## [v0.4.4] - 2026-12-10
+
+### Cold-Start Restore/Unlock Fallback & Password Validation Fixes
+- **Engine Cold-Start Recovery (`qml/state/WalletBridge.qml`):**
+  - Consolidated and scoped the cold-start `initEngine` fallback for `unlockWallet`, `restoreWallet`, and `createWallet` so it triggers only when the backend returns `"Wallet engine is not initialized"`, always initializes in locked mode (`initEngine(dataDir, "")`) instead of attempting to decrypt an existing keystore with a new or wrong passphrase, surfaces actual `initEngine` errors instead of swallowing them, and resets `activeSessionId` upon `restoreWallet`.
+- **Modal & Lock Screen Validation (`qml/modals/RestoreWalletModal.qml`, `qml/modals/SettingsModal.qml`, `qml/views/LockScreenView.qml`):**
+  - Added an `isRestoring` submission guard and danger-colored error text in `RestoreWalletModal.qml`.
+  - Rejected unchanged passwords (`newPass === curPass`), narrowed `"method not found"` detection, and formatted `InvalidPassword` errors cleanly in `SettingsModal.qml` and `LockScreenView.qml`.
+- **Module Version Bump (`metadata.json`):**
+  - Bumped module version in `metadata.json` to `0.4.4`.
+
 ## [v0.4.3] - 2026-12-09
 
 ### Encrypted Recovery Phrase Reveal & Backup Status UX

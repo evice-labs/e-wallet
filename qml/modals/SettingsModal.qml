@@ -167,6 +167,10 @@ ModalOverlay {
             modal.passwordChangeError = "New password must be at least 8 characters.";
             return;
         }
+        if (newPass === curPass) {
+            modal.passwordChangeError = "New password must be different from current password.";
+            return;
+        }
         if (newPass !== confPass) {
             modal.passwordChangeError = "New passwords do not match.";
             return;
@@ -188,8 +192,10 @@ ModalOverlay {
                 resetPasswordChangeTimer.restart();
             } else {
                 var errStr = (res && res.error) ? String(res.error) : "Failed to update vault password.";
-                if (errStr.toLowerCase().indexOf("method not found") !== -1 || errStr.toLowerCase().indexOf("not found") !== -1) {
+                if (errStr.toLowerCase().indexOf("method not found") !== -1) {
                     modal.passwordChangeError = "Backend module 'e_wallet_core' binary does not yet export changePassword (requires core module rebuild).";
+                } else if (errStr.indexOf("InvalidPassword") !== -1) {
+                    modal.passwordChangeError = "Current password is incorrect.";
                 } else {
                     modal.passwordChangeError = errStr;
                 }
