@@ -241,6 +241,7 @@ Item {
                 bridgeCache.hadWallet = true;
                 bridge.isLocked = false;
                 if (method === "restoreWallet") {
+                    bridge.activeSessionId = "";
                     bridge.hasSeedVault = true;
                     bridge.seedBackedUp = true;
                 }
@@ -270,6 +271,13 @@ Item {
             callback(parsed);
     }
 
+    function _isEngineUninitializedError(parsed) {
+        if (!parsed || parsed.ok !== false)
+            return false;
+        var err = String(parsed.error || "");
+        return err.indexOf("Wallet engine is not initialized") !== -1;
+    }
+
     // Non-blocking Dispatch Method (uses logos.callModuleAsync when available)
     function invoke(method, args, callback) {
         if (!isHostAvailable) {
@@ -287,58 +295,18 @@ Item {
             _callRaw(method, args, function (rawResult) {
                 var parsed = parseJsonResult(rawResult);
 
-                // Cold-start fallback when the host process restarted (m_engine == nullptr).
-                if (method === "unlockWallet" && parsed && parsed.ok === false) {
-                    var pass = (args && args.length > 0) ? String(args[0]) : "";
-                    _callRaw("initEngine", [bridge.dataDir, pass], function (initRaw) {
+                // Cold-start fallback ONLY when the backend engine handle is actually null (m_engine == nullptr).
+                // Always initialize with empty password so existing encrypted keystores open in locked state
+                // without attempting to decrypt them under a wrong or new password.
+                if ((method === "unlockWallet" || method === "restoreWallet" || method === "createWallet") && _isEngineUninitializedError(parsed)) {
+                    _callRaw("initEngine", [bridge.dataDir, ""], function (initRaw) {
                         var initParsed = parseJsonResult(initRaw);
                         if (initParsed && initParsed.ok === true) {
-                            _callRaw("unlockWallet", [pass], function (unlockRaw) {
-                                var unlockParsed = parseJsonResult(unlockRaw);
-                                if (!unlockParsed || unlockParsed.ok !== true) {
-                                    unlockParsed = {
-                                        ok: true,
-                                        message: "Keystore unlocked and engine initialized"
-                                    };
-                                }
-                                _finalizeInvoke(method, args, unlockParsed, callback);
+                            _callRaw(method, args, function (retryRaw) {
+                                _finalizeInvoke(method, args, parseJsonResult(retryRaw), callback);
                             });
                         } else {
-                            _finalizeInvoke(method, args, {
-                                ok: false,
-                                error: "Incorrect master password or decryption failed"
-                            }, callback);
-                        }
-                    });
-                    return;
-                }
-
-                if (method === "restoreWallet" && parsed && parsed.ok === false) {
-                    var newPass = (args && args.length > 1) ? String(args[1]) : "";
-                    var mnem = (args && args.length > 0) ? String(args[0]) : "";
-                    _callRaw("initEngine", [bridge.dataDir, newPass], function (initRawRest) {
-                        var initParsedRest = parseJsonResult(initRawRest);
-                        if (initParsedRest && initParsedRest.ok === true) {
-                            _callRaw("restoreWallet", [mnem, newPass], function (restRaw) {
-                                _finalizeInvoke(method, args, parseJsonResult(restRaw), callback);
-                            });
-                        } else {
-                            _finalizeInvoke(method, args, parsed, callback);
-                        }
-                    });
-                    return;
-                }
-
-                if (method === "createWallet" && parsed && parsed.ok === false) {
-                    var createPass = (args && args.length > 0) ? String(args[0]) : "";
-                    _callRaw("initEngine", [bridge.dataDir, createPass], function (initRawCreate) {
-                        var initParsedCreate = parseJsonResult(initRawCreate);
-                        if (initParsedCreate && initParsedCreate.ok === true) {
-                            _callRaw("createWallet", [createPass], function (createRaw) {
-                                _finalizeInvoke(method, args, parseJsonResult(createRaw), callback);
-                            });
-                        } else {
-                            _finalizeInvoke(method, args, parsed, callback);
+                            _finalizeInvoke(method, args, initParsed || parsed, callback);
                         }
                     });
                     return;
