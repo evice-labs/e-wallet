@@ -14,6 +14,7 @@ ModalOverlay {
     required property var accountStore
 
     property string errorMessage: ""
+    property bool isRestoring: false
     readonly property int enteredWordCount: {
         var trimmed = mnemonicInput.text.trim();
         if (!trimmed)
@@ -63,7 +64,7 @@ ModalOverlay {
             visible: modal.errorMessage.length > 0
             Layout.fillWidth: true
             text: modal.errorMessage
-            color: theme.statusShielded
+            color: theme.statusDanger
             font.family: theme.fontFamily
             font.pixelSize: theme.fontSizeSmall
             wrapMode: Text.WordWrap
@@ -82,9 +83,10 @@ ModalOverlay {
             }
 
             Button {
-                text: "Restore & Unlock"
+                text: modal.isRestoring ? "Restoring..." : "Restore & Unlock"
                 isPrimary: true
                 isFlat: true
+                enabled: !modal.isRestoring
                 onClicked: modal.submitRestore()
             }
         }
@@ -99,6 +101,8 @@ ModalOverlay {
     }
 
     function submitRestore() {
+        if (modal.isRestoring)
+            return;
         modal.errorMessage = "";
         var m = mnemonicInput.text.trim();
         var words = m.length > 0 ? m.split(/\s+/) : [];
@@ -119,7 +123,9 @@ ModalOverlay {
             return;
         }
 
+        modal.isRestoring = true;
         bridge.invoke("restoreWallet", [m, p1], function (res) {
+            modal.isRestoring = false;
             if (res && res.ok) {
                 mnemonicInput.text = "";
                 newPassInput.text = "";

@@ -182,7 +182,12 @@ Rectangle {
                 accountStore.refreshTokens();
             } else {
                 lockScreen.isUnlocking = false;
-                lockScreen.errorMessage = res && res.error ? res.error : "Incorrect password or decryption failed";
+                var err = (res && res.error) ? String(res.error) : "";
+                if (!err || err.indexOf("InvalidPassword") !== -1) {
+                    lockScreen.errorMessage = "Incorrect master password or decryption failed";
+                } else {
+                    lockScreen.errorMessage = err;
+                }
             }
         });
     }
