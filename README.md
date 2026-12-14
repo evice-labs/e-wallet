@@ -24,8 +24,8 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
 
 ### Core Design Philosophy: Modern Neo-Skeuomorphism
 - **Tactile Materiality.** Deep charcoal canvas (`#171717`), physical card containers (`#262626`) with dual ambient/directional drop shadows, recessed OLED/LCD display bays (`#141414`), and 1px chiseled top specular highlights.
-- **Unified Bento-Grid Layout & Responsive Mobile Breakpoint.** A streamlined, non-fragmented single-screen architecture replacing legacy multi-tab navbars with high-density modular card workspaces. On wide viewports, renders a 2x2 Bento grid with proportional row heights (40% / 60%). When crossing the responsive breakpoint (`< 880px`), dynamically collapses into an intuitive single-column vertical feed backed by an interactive synchronized scrollbar track and thumb with drag-and-tap navigation.
-- **Cascaded Profile & Multi-Account Switcher with State Persistence.** Interactive cascaded avatar component embedded directly in the Hero Balance Card header. Features real-time initial badges, sliding reveal micro-animations, 1-click account switching (`⇄`), and a contextual profile drawer with subtle hover feedback (`#343434`). The active account is persistently tracked across session locks and unlocks via `lastActiveAccountId`, ensuring the user's selected account is always preserved upon reentry.
+- **Top-Bar Workspace Switcher & Responsive Bento-Grid Layout.** A compact global top bar (`DashboardTopBar.qml`) provides 1-click switching between the primary `Wallet` Bento workspace and the dedicated `NFTs` portfolio view (with live NFT / pending-credit counts). On wide viewports, the `Wallet` view renders a 2x2 Bento grid with proportional row heights (40% / 60%); below `< 880px`, it collapses into a single-column vertical feed backed by a synchronized viewport scrollbar (`ViewportScrollBar.qml`).
+- **Cascaded Profile & Multi-Account Switcher with State Persistence.** Interactive cascaded avatar component embedded in the global top bar (`DashboardTopBar.qml`), keeping active account status and 1-click switching (`⇄`) accessible across both `Wallet` and `NFTs` views. Features real-time initial badges, sliding reveal micro-animations, and a contextual profile drawer (`ProfileModal.qml`) with subtle hover feedback (`#343434`). The active account is persistently tracked across session locks and unlocks via `lastActiveAccountId`, ensuring the user's selected account is always preserved upon reentry.
 - **Vault Security & Automated Idle Auto-Lock.** Keystore encryption protected by memory-hard key derivation (Argon2id) and authenticated cipher suites (AES-256-GCM). Window-level user inactivity detection automatically engages an idle timer that purges volatile secrets and locks the wallet.
 - **Zero-Redundancy Automated Validation Architecture.** Systems and state controllers automatically resolve active identity credentials, privacy routes, cryptographic nonces, and balances, eliminating redundant user inputs and error-prone manual validations.
 
@@ -37,7 +37,7 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
 - **Session Auto-Lock.** Automatic idle timeout clearing volatile cryptographic credentials and revoking active dApp sessions from memory upon inactivity.
 
 ### 2. Multi-Account Portfolio (Public Unshielded vs Private Shielded)
-- **Account Switcher & Active Persistence.** Seamlessly toggle between transparent public accounts (`Public/...`) and shielded zero-knowledge accounts (`Private/...`) with distinct visual status badges (`BalanceView.qml`). Active account selections are persisted across wallet lock/unlock cycles in `AccountStore.qml`.
+- **Account Switcher & Active Persistence.** Seamlessly toggle between transparent public accounts (`Public/...`) and shielded zero-knowledge accounts (`Private/...`) from the global top bar with distinct visual status badges (`DashboardTopBar.qml`, `BalanceView.qml`). Active account selections are persisted across wallet lock/unlock cycles in `AccountStore.qml`.
 - **Unified Canonical Telemetry & Address Copy.** Clear visual presentation tailored to each account type. Displays the account's authentic balance, cryptographic privacy model (`PUBLIC ACCOUNT` vs `SHIELDED ZERO-KNOWLEDGE ACCOUNT`), and canonical address (`Public/<id>` or `Private/<id>`) with a 1-click clipboard copy affordance.
 - **Streamlined Account Creation with Privacy Context.** Create new accounts (`CreateAccountModal.qml`) with clear `Public Unshielded` vs `Private Shielded` selectors and dynamic context cards explaining transparent on-chain addresses vs zero-knowledge commitments and nullifiers.
 - **Asset Balances & Token Program Holdings.** Real-time balance queries across Native LEZ (`LEZ Native` / `Native LEZ` UI selectors), Shielded Zero-Knowledge pools, and Logos Token Program holdings. `AccountStore.qml` dynamically queries `listTokenHoldings` and `listAllTokenHoldings` from the Core Module, mapping active tokens without hardcoded mock fallbacks.
@@ -104,8 +104,8 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
 - Built as an independent standalone Basecamp module (`https://github.com/evice-labs/logos-governance`) serving as the canonical reference dApp demonstration.
 - Demonstrates decentralized anonymous voting: citizen verification via Master Commitment, proposal-scoped nullifiers for Sybil-resistance (1 citizen = 1 vote per proposal, unlinkable across proposals), and BIP-340 Schnorr signed ballot submission via `proposeContractCall`.
 
-### 11. Native NFT Gallery, Collection Grouping & Private Credits
-- **Collection-Grouped Gallery (`NftGalleryView.qml`, `NftStore.qml`):** Displays non-fungible holdings across public and private LEZ accounts (`Active Account` / `All Accounts` filter), collection filter pills with item counts, pending private credit claim triggers, and explicit metadata status badges so assets with missing or unresolvable metadata are never hidden.
+### 11. Dedicated NFT Wallet, Collection Grouping & Private Credits
+- **Dedicated NFT Portfolio Workspace (`DashboardTopBar.qml`, `NftGalleryView.qml`, `NftStore.qml`):** Accessed via the `NFTs` tab in the global top bar (displaying owned NFT counts or pending-credit badges), rendering a full-viewport gallery across public and private LEZ accounts (`Active Account` / `All Accounts` filter), collection filter pills with item counts, pending private credit claim triggers, an empty-state `+ Initialize NFT Holding` call to action, and explicit metadata status badges so assets with missing or unresolvable metadata are never hidden.
 - **Inspection, Transfers & Slot Setup (`NftDetailModal.qml`, `NftSetupModal.qml`, `ApprovalModal.qml`):** Inspect collection/token identifiers and metadata, initialize `nft_core` holding slots before receiving assets, propose NFT transfers to Base58/`Public/`/`Private/`/`npk:vpk`/`.lez` recipients, and label `nft_transfer` / `nft_initialize_holding` approval scopes clearly.
 
 ## Directory Structure
@@ -117,7 +117,7 @@ e-wallet-ui/
 ├── flake.lock                      # Pinned Nix lockfile
 ├── .gitignore                      # Git ignore file (build, caches, local dev runner)
 ├── qml/
-│   ├── Main.qml                    # Bento Grid + Responsive Breakpoint + Adaptive Scrollbar
+│   ├── Main.qml                    # Top-level dashboard shell (Wallet / NFTs switcher, responsive Bento grid & lifecycle views)
 │   ├── assets/
 │   │   ├── wallez.png              # Official WALLEZ 256x256 module icon
 │   │   ├── sailBerth.jpg           # Bundled lockscreen split-card visual asset
@@ -136,6 +136,7 @@ e-wallet-ui/
 │   │   ├── TabButton.qml           # Segmented tactile tab switch button
 │   │   ├── SeedPhraseGrid.qml      # Reusable numbered 2/3-column recovery phrase grid
 │   │   ├── ModalOverlay.qml        # Tactile modal dialog backdrop & card
+│   │   ├── ViewportScrollBar.qml   # Synchronized viewport scrollbar track and drag/click thumb
 │   │   └── qmldir
 │   ├── state/                      # State & IPC controllers (Logic Layer)
 │   │   ├── WalletBridge.qml        # IPC bridge to e_wallet_core (+ Mock harness)
@@ -147,9 +148,10 @@ e-wallet-ui/
 │   │   ├── ApprovalManager.qml     # dApp permission & effect simulation manager
 │   │   ├── GasCalculator.qml       # Deterministic zkVM gas cycles & fee calculation engine
 │   │   └── qmldir
-│   ├── views/                      # Decoupled modular Bento-Grid card components
-│   │   ├── BalanceView.qml         # Hero balance card, pool breakdown, cascaded avatar & menu
-│   │   ├── NftGalleryView.qml      # Collection-grouped NFT gallery, metadata badges & private claim UI
+│   ├── views/                      # Decoupled modular Bento-Grid & workspace view components
+│   │   ├── DashboardTopBar.qml     # Global top bar with Wallet / NFTs switcher, account status & cascaded avatar menu
+│   │   ├── BalanceView.qml         # Hero balance card, LEZ Native / Token Program switcher & token holdings
+│   │   ├── NftGalleryView.qml      # Dedicated collection-grouped NFT gallery, metadata badges & private claim UI
 │   │   ├── TransferView.qml        # Quick transfer card (To, "Your Accounts" chips, Amount + Max)
 │   │   ├── FundingBridgeView.qml   # EmPoWer mining station & L1 → LEZ Channel Deposit terminal
 │   │   ├── TestimonialsView.qml    # On-chain testimonial broadcast card (Auto-bound author)
@@ -161,7 +163,8 @@ e-wallet-ui/
 │   │   ├── infoContent.js          # Static L1 node & EmPoWer miner reference content
 │   │   └── qmldir
 │   └── modals/                     # Interactive modal dialogs (Overlay Layer)
-│       ├── RestoreWalletModal.qml  # Seed phrase import & recovery
+│   │   ├── ModalHost.qml           # Decoupled overlay host instantiating global wallet modals
+│   │   ├── RestoreWalletModal.qml  # Seed phrase import & recovery
 │       ├── RevealSeedModal.qml     # Master-password-gated encrypted recovery phrase viewer
 │       ├── CreateAccountModal.qml  # Public Unshielded / Private Shielded account creator with privacy context
 │       ├── ApprovalModal.qml       # dApp permission & effect simulation consent modal
