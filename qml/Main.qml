@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "theme"
+import "controls"
 import "state"
 import "views"
 import "modals"
@@ -55,7 +56,7 @@ Rectangle {
         bridge: bridge
         accountStore: accountStore
         ledgerViewRef: ledgerView
-        onPromptReceived: prompt => approvalModal.open()
+        onPromptReceived: prompt => modalHost.openApproval()
     }
 
     // AUTO-LOCK IDLE TIMER (15 MINUTES)
@@ -93,7 +94,7 @@ Rectangle {
         visible: !bridge.isInitialized
         bridge: bridge
         accountStore: accountStore
-        onOpenRestoreModal: restoreWalletModal.open()
+        onOpenRestoreModal: modalHost.openRestoreWallet()
     }
 
     // LOCK SCREEN LIFECYCLE VIEW
@@ -103,7 +104,7 @@ Rectangle {
         visible: bridge.isInitialized && (bridge.isLocked || !accountStore.isReady)
         bridge: bridge
         accountStore: accountStore
-        onOpenRestoreModal: restoreWalletModal.open()
+        onOpenRestoreModal: modalHost.openRestoreWallet()
     }
 
     // RESPONSIVE DASHBOARD VIEW
@@ -124,7 +125,7 @@ Rectangle {
             Layout.fillWidth: true
             Layout.bottomMargin: 10
             visible: bridge.needsSeedBackupNotice
-            onOpenBackupModal: revealSeedModal.open()
+            onOpenBackupModal: modalHost.openRevealSeed()
         }
 
         // SCROLLABLE BODY CONTAINER
@@ -182,9 +183,9 @@ Rectangle {
                             Layout.preferredWidth: dashboardContainer.isNarrow ? -1 : 1
                             bridge: bridge
                             accountStore: accountStore
-                            onOpenCreateAccount: createAccountModal.open()
-                            onOpenProfileModal: profileModal.open()
-                            onOpenAddTokenModal: addTokenModal.open()
+                            onOpenCreateAccount: modalHost.openCreateAccount()
+                            onOpenProfileModal: modalHost.openProfile()
+                            onOpenAddTokenModal: modalHost.openAddToken()
                         }
 
                         TransferView {
@@ -206,8 +207,8 @@ Rectangle {
                         Layout.fillWidth: true
                         nftStore: nftStore
                         accountStore: accountStore
-                        onOpenNftDetail: nftItem => nftDetailModal.inspect(nftItem)
-                        onOpenNftSetup: nftSetupModal.open()
+                        onOpenNftDetail: nftItem => modalHost.inspectNft(nftItem)
+                        onOpenNftSetup: modalHost.openNftSetup()
                     }
 
                     // SECTION 2: ECOSYSTEM (MINING/TESTIMONIALS) & ACTIVITY LEDGER
@@ -236,7 +237,7 @@ Rectangle {
                                 accountStore: accountStore
                                 bridgeCtrl: bridgeCtrl
                                 ledgerViewRef: ledgerView
-                                onOpenInfoModal: infoData => infoModal.showInfo(infoData)
+                                onOpenInfoModal: infoData => modalHost.showInfo(infoData)
                             }
 
                             TestimonialsView {
@@ -261,114 +262,31 @@ Rectangle {
                             bridge: bridge
                             accountStore: accountStore
                             onOpenTxDetailModal: txData => {
-                                txDetailModal.inspect(txData);
+                                modalHost.inspectTx(txData);
                                 if (txData && !ledgerView.isL1BridgeTx(txData) && !/^Block #\d+$/.test(String(txData.block || ""))) {
                                     ledgerView.reconcilePendingTransactions();
                                 }
                             }
-                            onTxStatusUpdated: (txHash, block, isPending, isFailed) => txDetailModal.updateStatus(txHash, block, isPending, isFailed)
+                            onTxStatusUpdated: (txHash, block, isPending, isFailed) => modalHost.updateTxStatus(txHash, block, isPending, isFailed)
                         }
                     }
                 }
             }
 
             // STATIC VIEWPORT SCROLLBAR TRACK & THUMB
-            Rectangle {
+            ViewportScrollBar {
                 id: scrollTrack
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.topMargin: 2
-                anchors.bottomMargin: 2
-                width: 4
-                radius: 2
-                color: theme.bgSurfaceSubtle
-                visible: flickable.visibleArea.heightRatio < 1.0
-                z: 20
-
-                Rectangle {
-                    id: scrollThumb
-                    width: parent.width
-                    height: Math.max(30, flickable.visibleArea.heightRatio * scrollTrack.height)
-                    y: flickable.visibleArea.yPosition * scrollTrack.height
-                    radius: 2
-                    color: theme.borderActive
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    preventStealing: true
-                    function updateScroll(y) {
-                        var maxRatio = 1.0 - flickable.visibleArea.heightRatio;
-                        var ratio = Math.max(0, Math.min(maxRatio, (y - scrollThumb.height / 2) / scrollTrack.height));
-                        flickable.contentY = (ratio / maxRatio) * Math.max(0, flickable.contentHeight - flickable.height);
-                    }
-                    onPositionChanged: mouse => {
-                        if (pressed)
-                            updateScroll(mouse.y);
-                    }
-                    onPressed: mouse => updateScroll(mouse.y)
-                }
+                flickable: flickable
             }
         }
     }
 
     // GLOBAL MODAL DIALOGS
-    TxDetailModal {
-        id: txDetailModal
-        accountStore: accountStore
-    }
-    SettingsModal {
-        id: settingsModal
+    ModalHost {
+        id: modalHost
         bridge: bridge
         accountStore: accountStore
-        onOpenRestoreWalletModal: restoreWalletModal.open()
-        onOpenIdentityModal: identityModal.open()
-        onOpenRevealSeedModal: revealSeedModal.open()
-    }
-    RevealSeedModal {
-        id: revealSeedModal
-        bridge: bridge
-    }
-    ProfileModal {
-        id: profileModal
-        bridge: bridge
-        accountStore: accountStore
-        onOpenCreateAccount: createAccountModal.open()
-        onOpenSettingsModal: settingsModal.open()
-    }
-    RestoreWalletModal {
-        id: restoreWalletModal
-        bridge: bridge
-        accountStore: accountStore
-    }
-    CreateAccountModal {
-        id: createAccountModal
-        accountStore: accountStore
-    }
-    ApprovalModal {
-        id: approvalModal
         approvalManager: approvalManager
-    }
-    IdentityModal {
-        id: identityModal
-        bridge: bridge
-        accountStore: accountStore
-    }
-    AddTokenModal {
-        id: addTokenModal
-        accountStore: accountStore
-    }
-    InfoModal {
-        id: infoModal
-    }
-    NftDetailModal {
-        id: nftDetailModal
         nftStore: nftStore
-    }
-    NftSetupModal {
-        id: nftSetupModal
-        nftStore: nftStore
-        accountStore: accountStore
     }
 }

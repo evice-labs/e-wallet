@@ -1,0 +1,126 @@
+import QtQuick
+
+Item {
+    id: modalHost
+
+    anchors.fill: parent
+    z: 200
+
+    required property var bridge
+    required property var accountStore
+    required property var approvalManager
+    required property var nftStore
+
+    function openRestoreWallet() {
+        restoreWalletModal.open();
+    }
+
+    function openCreateAccount() {
+        createAccountModal.open();
+    }
+
+    function openProfile() {
+        profileModal.open();
+    }
+
+    function openAddToken() {
+        addTokenModal.open();
+    }
+
+    function openRevealSeed() {
+        revealSeedModal.open();
+    }
+
+    function openApproval() {
+        approvalModal.open();
+    }
+
+    function openNftSetup() {
+        nftSetupModal.open();
+    }
+
+    function inspectNft(nftItem) {
+        nftDetailModal.inspect(nftItem);
+    }
+
+    function showInfo(infoData) {
+        infoModal.showInfo(infoData);
+    }
+
+    function inspectTx(txData) {
+        txDetailModal.inspect(txData);
+    }
+
+    function updateTxStatus(txHash, block, isPending, isFailed) {
+        txDetailModal.updateStatus(txHash, block, isPending, isFailed);
+    }
+
+    TxDetailModal {
+        id: txDetailModal
+        accountStore: modalHost.accountStore
+    }
+
+    SettingsModal {
+        id: settingsModal
+        bridge: modalHost.bridge
+        accountStore: modalHost.accountStore
+        onOpenRestoreWalletModal: restoreWalletModal.open()
+        onOpenIdentityModal: identityModal.open()
+        onOpenRevealSeedModal: revealSeedModal.open()
+    }
+
+    RevealSeedModal {
+        id: revealSeedModal
+        bridge: modalHost.bridge
+    }
+
+    ProfileModal {
+        id: profileModal
+        bridge: modalHost.bridge
+        accountStore: modalHost.accountStore
+        onOpenCreateAccount: createAccountModal.open()
+        onOpenSettingsModal: settingsModal.open()
+    }
+
+    RestoreWalletModal {
+        id: restoreWalletModal
+        bridge: modalHost.bridge
+        accountStore: modalHost.accountStore
+    }
+
+    CreateAccountModal {
+        id: createAccountModal
+        accountStore: modalHost.accountStore
+    }
+
+    ApprovalModal {
+        id: approvalModal
+        approvalManager: modalHost.approvalManager
+    }
+
+    IdentityModal {
+        id: identityModal
+        bridge: modalHost.bridge
+        accountStore: modalHost.accountStore
+    }
+
+    AddTokenModal {
+        id: addTokenModal
+        accountStore: modalHost.accountStore
+    }
+
+    InfoModal {
+        id: infoModal
+    }
+
+    NftDetailModal {
+        id: nftDetailModal
+        nftStore: modalHost.nftStore
+    }
+
+    NftSetupModal {
+        id: nftSetupModal
+        nftStore: modalHost.nftStore
+        accountStore: modalHost.accountStore
+    }
+}
