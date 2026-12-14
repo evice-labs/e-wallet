@@ -38,6 +38,18 @@ Rectangle {
         bridge: bridge
         accountStore: accountStore
     }
+    NftStore {
+        id: nftStore
+        bridge: bridge
+        accountStore: accountStore
+        onNftTransferSuccess: (txHash, detail, destination, routeStr) => {
+            var activeId = (accountStore.activeAccount && accountStore.activeAccount.account_id) ? accountStore.activeAccount.account_id : "";
+            ledgerView.addActivity(destination, "NFT", "Transfers", "1 NFT", detail, false, txHash, "275,640", "Pending", routeStr, activeId, "10,000,000", activeId, destination);
+        }
+        onNftInitSuccess: (txHash, accountId, definitionId) => {
+            ledgerView.addActivity(definitionId, "NFT Init", "Transfers", "0", "Initialize NFT Holding (" + nftStore.shortId(definitionId) + ")", false, txHash, "275,640", "Pending", "Account ➝ NFT Definition", accountId, "10,000,000", accountId, definitionId);
+        }
+    }
     ApprovalManager {
         id: approvalManager
         bridge: bridge
@@ -186,6 +198,16 @@ Rectangle {
                             transferCtrl: transferCtrl
                             ledgerViewRef: ledgerView
                         }
+                    }
+
+                    // SECTION 1B: NFT GALLERY (GROUPED BY COLLECTION)
+                    NftGalleryView {
+                        id: nftGalleryView
+                        Layout.fillWidth: true
+                        nftStore: nftStore
+                        accountStore: accountStore
+                        onOpenNftDetail: nftItem => nftDetailModal.inspect(nftItem)
+                        onOpenNftSetup: nftSetupModal.open()
                     }
 
                     // SECTION 2: ECOSYSTEM (MINING/TESTIMONIALS) & ACTIVITY LEDGER
@@ -339,5 +361,14 @@ Rectangle {
     }
     InfoModal {
         id: infoModal
+    }
+    NftDetailModal {
+        id: nftDetailModal
+        nftStore: nftStore
+    }
+    NftSetupModal {
+        id: nftSetupModal
+        nftStore: nftStore
+        accountStore: accountStore
     }
 }
