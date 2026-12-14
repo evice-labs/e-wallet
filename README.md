@@ -46,7 +46,7 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
 ### 3. 4-Way Asset Transfers & Instant LNS Domain Resolution
 - **Inline Route Indicator.** Positioned directly beneath the Amount & Max button row, displaying a clean white `"Route:"` label with status-colored route paths (`Public ➝ Public`, `Public ➝ Shield`, `Shield ➝ Public`, `Shield ➝ Shield`).
 - **Automated Privacy Route Detection.** `TransferController.qml` automatically inspects the sender's account privacy and recipient identifier (`Public/...`, `Private/...`, `.lez`, 66-char hex initial public key for `PublicForeign`, or `npk:vpk` private receive keys for `PrivateForeign`) to configure the route mode (`pub_to_pub`, `pub_to_priv`, `priv_to_pub`, `priv_to_priv`) with zero manual toggle overhead.
-- **Shielding Fee Reserve Validation.** Built-in validation checks verify that the public sender covers both the transfer amount and the LEZ `v0.4.0` shielding proof fee reserve (`~5,163,400 raw units` at base fee `8`) during `Public ➝ Private` transfers.
+- **Shielding Fee Reserve Validation.** Built-in validation checks verify that the public sender covers both the transfer amount and the LEZ shielding proof fee reserve (`~5,163,400 raw units` at base fee `8`) during `Public ➝ Private` transfers.
 - **"Your Accounts" 1-Click Quick Selector.** `TransferView.qml` automatically displays 1-click chip buttons for user's other accounts in the wallet, eliminating manual address typing or copy-pasting for intra-wallet transfers and shielding operations.
 - **Clean-Room LNS Resolver.** Resolves human-readable `.lez` names (e.g. `alice.lez`, `bob.lez`) asynchronously via debounced queries to the sequencer LNS registry, displaying real-time verification indicators.
 - **Automatic Gas & Max Spend Calculation.** Dynamically queries gas limit seeds (`getGasLimit`, default: `10,000,000 units` aligned with `wallet::DEFAULT_GAS_LIMIT`) from the Core Module and calculates spendable maximum balances using estimated dual-market fees (`GasCalculator.qml`).
@@ -61,7 +61,7 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
 - **Contextual Node & Miner Info Modal.** Compact `!` trigger in the `L1 NODE & MINER STATUS` header opens a scrollable `InfoModal.qml` (`InfoSections.qml` + `infoContent.js`) explaining that the Logos Blockchain node module must be started first, how Wallez's `Start Mining` stays synchronized with the Blockchain module's `Fund` button, and every rendered miner state.
 
 ### 5. On-Chain Testimonials Mini-App
-- **On-Chain Testimonial Engine.** Built-in workspace enabling users to publish on-chain testimonials directly to the active Testnet v0.4 zkVM `testimonial-program` (`Public/4VCQdNTLDSuex6EyVW7zGDo6EKN6C2FdA9wbYVWLWXak`) (`TestimonialsView.qml`, `TestimonialController.qml`).
+- **On-Chain Testimonial Engine.** Built-in workspace enabling users to publish on-chain testimonials directly to the active testnet zkVM `testimonial-program` (`Public/4VCQdNTLDSuex6EyVW7zGDo6EKN6C2FdA9wbYVWLWXak`) (`TestimonialsView.qml`, `TestimonialController.qml`).
 - **Auto-Bound Active Account Author.** The author identity is strictly and automatically derived from the active account currently open in the wallet (`accountStore.activeAccount`). The UI renders a clean read-only affordance: `Posting as: [alice.lez]`, with zero manual username or moniker input.
 - **Standardized Physical Dimensions.** Submit button dimensions calibrated to match the tactile heights across adjacent card action rows.
 - **Strict Client-Side UTF-8 Validation.** Multi-byte UTF-8 character calculator (`calculateUtf8Bytes`) enforcing the strict $\le 280$ byte contract limit with live byte telemetry.
@@ -104,6 +104,10 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
 - Built as an independent standalone Basecamp module (`https://github.com/evice-labs/logos-governance`) serving as the canonical reference dApp demonstration.
 - Demonstrates decentralized anonymous voting: citizen verification via Master Commitment, proposal-scoped nullifiers for Sybil-resistance (1 citizen = 1 vote per proposal, unlinkable across proposals), and BIP-340 Schnorr signed ballot submission via `proposeContractCall`.
 
+### 11. Native NFT Gallery, Collection Grouping & Private Credits
+- **Collection-Grouped Gallery (`NftGalleryView.qml`, `NftStore.qml`):** Displays non-fungible holdings across public and private LEZ accounts (`Active Account` / `All Accounts` filter), collection filter pills with item counts, pending private credit claim triggers, and explicit metadata status badges so assets with missing or unresolvable metadata are never hidden.
+- **Inspection, Transfers & Slot Setup (`NftDetailModal.qml`, `NftSetupModal.qml`, `ApprovalModal.qml`):** Inspect collection/token identifiers and metadata, initialize `nft_core` holding slots before receiving assets, propose NFT transfers to Base58/`Public/`/`Private/`/`npk:vpk`/`.lez` recipients, and label `nft_transfer` / `nft_initialize_holding` approval scopes clearly.
+
 ## Directory Structure
 
 ```
@@ -136,6 +140,7 @@ e-wallet-ui/
 │   ├── state/                      # State & IPC controllers (Logic Layer)
 │   │   ├── WalletBridge.qml        # IPC bridge to e_wallet_core (+ Mock harness)
 │   │   ├── AccountStore.qml        # Reactive multi-account controller (Persistence across locks, label map & deletion)
+│   │   ├── NftStore.qml            # Reactive NFT inventory, collection grouping & pending private credit controller
 │   │   ├── TransferController.qml  # Automated 4-way transfer route & LNS lookup controller
 │   │   ├── FundingBridgeController.qml # EmPoWer mining & L1 ChannelDeposit bridge IPC controller
 │   │   ├── TestimonialController.qml   # On-chain zkVM testimonial broadcast controller
@@ -144,6 +149,7 @@ e-wallet-ui/
 │   │   └── qmldir
 │   ├── views/                      # Decoupled modular Bento-Grid card components
 │   │   ├── BalanceView.qml         # Hero balance card, pool breakdown, cascaded avatar & menu
+│   │   ├── NftGalleryView.qml      # Collection-grouped NFT gallery, metadata badges & private claim UI
 │   │   ├── TransferView.qml        # Quick transfer card (To, "Your Accounts" chips, Amount + Max)
 │   │   ├── FundingBridgeView.qml   # EmPoWer mining station & L1 → LEZ Channel Deposit terminal
 │   │   ├── TestimonialsView.qml    # On-chain testimonial broadcast card (Auto-bound author)
@@ -163,6 +169,8 @@ e-wallet-ui/
 │       ├── ProfileModal.qml        # Account identity switcher & profile drawer modal
 │       ├── SettingsModal.qml       # Comprehensive account config, renaming, deletion, password change & permissions
 │       ├── TxDetailModal.qml       # Detailed on-chain transaction telemetry & block inspector
+│       ├── NftDetailModal.qml      # NFT metadata inspection & transfer proposal modal
+│       ├── NftSetupModal.qml       # Holding initialization & custom NFT program tracking modal
 │       ├── AddTokenModal.qml       # Custom Logos Token Program holding registration modal
 │       ├── InfoModal.qml           # Scrollable contextual information modal
 │       └── qmldir
