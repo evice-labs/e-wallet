@@ -115,11 +115,29 @@ Rectangle {
         spacing: 0
         visible: bridge.isInitialized && !bridge.isLocked && accountStore.isReady
 
+        property string activeView: "wallet" // "wallet" | "nfts"
         readonly property int responsiveBreakpoint: 880
         readonly property bool isNarrow: width < responsiveBreakpoint
-        readonly property bool isFlexible: height >= 700
-        readonly property real computedRow1H: isFlexible ? (height - 12) * 0.40 : 285
-        readonly property real computedRow2H: isFlexible ? (height - 12) * 0.60 : 410
+        readonly property bool isFlexible: bodyViewport.height >= 640
+        readonly property real computedRow1H: isFlexible ? (bodyViewport.height - 12) * 0.40 : 285
+        readonly property real computedRow2H: isFlexible ? (bodyViewport.height - 12) * 0.60 : 410
+
+        DashboardTopBar {
+            Layout.fillWidth: true
+            Layout.bottomMargin: 12
+            bridge: bridge
+            accountStore: accountStore
+            nftStore: nftStore
+            activeView: dashboardContainer.activeView
+            onSelectView: viewName => {
+                dashboardContainer.activeView = viewName;
+                flickable.contentY = 0;
+                if (viewName === "nfts" && nftStore && !nftStore.isLoading)
+                    nftStore.refreshAll();
+            }
+            onOpenCreateAccount: modalHost.openCreateAccount()
+            onOpenProfileModal: modalHost.openProfile()
+        }
 
         SeedBackupBanner {
             Layout.fillWidth: true
@@ -130,6 +148,7 @@ Rectangle {
 
         // SCROLLABLE BODY CONTAINER
         Item {
+            id: bodyViewport
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -139,7 +158,7 @@ Rectangle {
                 anchors.fill: parent
                 anchors.rightMargin: scrollTrack.visible ? 10 : 0
                 contentWidth: width
-                contentHeight: mainCol.implicitHeight
+                contentHeight: dashboardContainer.activeView === "wallet" ? mainCol.implicitHeight : nftGalleryView.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 flickableDirection: Flickable.VerticalFlick
@@ -165,6 +184,7 @@ Rectangle {
                     id: mainCol
                     width: flickable.width
                     spacing: 12
+                    visible: dashboardContainer.activeView === "wallet"
 
                     // SECTION 1: BALANCE & TRANSFER (Grid in Desktop / Stacked in Narrow)
                     GridLayout {
@@ -183,8 +203,6 @@ Rectangle {
                             Layout.preferredWidth: dashboardContainer.isNarrow ? -1 : 1
                             bridge: bridge
                             accountStore: accountStore
-                            onOpenCreateAccount: modalHost.openCreateAccount()
-                            onOpenProfileModal: modalHost.openProfile()
                             onOpenAddTokenModal: modalHost.openAddToken()
                         }
 
@@ -199,16 +217,6 @@ Rectangle {
                             transferCtrl: transferCtrl
                             ledgerViewRef: ledgerView
                         }
-                    }
-
-                    // SECTION 1B: NFT GALLERY (GROUPED BY COLLECTION)
-                    NftGalleryView {
-                        id: nftGalleryView
-                        Layout.fillWidth: true
-                        nftStore: nftStore
-                        accountStore: accountStore
-                        onOpenNftDetail: nftItem => modalHost.inspectNft(nftItem)
-                        onOpenNftSetup: modalHost.openNftSetup()
                     }
 
                     // SECTION 2: ECOSYSTEM (MINING/TESTIMONIALS) & ACTIVITY LEDGER
@@ -270,6 +278,18 @@ Rectangle {
                             onTxStatusUpdated: (txHash, block, isPending, isFailed) => modalHost.updateTxStatus(txHash, block, isPending, isFailed)
                         }
                     }
+                }
+
+                // DEDICATED VIEW: NFT GALLERY
+                NftGalleryView {
+                    id: nftGalleryView
+                    width: flickable.width
+                    minPageHeight: bodyViewport.height
+                    visible: dashboardContainer.activeView === "nfts"
+                    nftStore: nftStore
+                    accountStore: accountStore
+                    onOpenNftDetail: nftItem => modalHost.inspectNft(nftItem)
+                    onOpenNftSetup: modalHost.openNftSetup()
                 }
             }
 

@@ -9,3 +9,4 @@ ActivityLedgerView 1.0 ActivityLedgerView.qml
 SeedBackupBanner 1.0 SeedBackupBanner.qml
 InfoSections 1.0 InfoSections.qml
 NftGalleryView 1.0 NftGalleryView.qml
+DashboardTopBar 1.0 DashboardTopBar.qml

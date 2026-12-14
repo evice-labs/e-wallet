@@ -13,8 +13,9 @@ Card {
     signal openNftSetup
 
     title: "NFT Collections"
-    subtitle: "LEZ v0.4 Public & Shielded Non-Fungible Assets"
-    implicitHeight: Math.max(220, bodyCol.implicitHeight + 92)
+    subtitle: "Public & Shielded Non-Fungible Assets"
+    property real minPageHeight: 360
+    implicitHeight: Math.max(minPageHeight, bodyCol.implicitHeight + 92)
 
     readonly property var visibleItems: {
         if (!nftStore || !Array.isArray(nftStore.nfts))
@@ -188,7 +189,7 @@ Card {
         Rectangle {
             visible: galleryCard.visibleItems.length === 0
             Layout.fillWidth: true
-            implicitHeight: 96
+            implicitHeight: 168
             radius: theme.radiusSmall
             color: theme.bgInsetTrough
 
@@ -215,6 +216,16 @@ Card {
                     font.family: theme.fontFamily
                     font.pixelSize: theme.fontSizeSmall
                     wrapMode: Text.WordWrap
+                }
+
+                Button {
+                    text: "+ Initialize NFT Holding"
+                    isPrimary: true
+                    isCompact: true
+                    visible: !galleryCard.nftStore || !galleryCard.nftStore.isLoading
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 8
+                    onClicked: galleryCard.openNftSetup()
                 }
             }
         }
