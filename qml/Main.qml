@@ -19,6 +19,9 @@ Rectangle {
     WalletBridge {
         id: bridge
     }
+    LogosStorageBridge {
+        id: storageBridge
+    }
     AccountStore {
         id: accountStore
         bridge: bridge
@@ -43,6 +46,7 @@ Rectangle {
         id: nftStore
         bridge: bridge
         accountStore: accountStore
+        storageBridge: storageBridge
         onNftTransferSuccess: (txHash, detail, destination, routeStr) => {
             var activeId = (accountStore.activeAccount && accountStore.activeAccount.account_id) ? accountStore.activeAccount.account_id : "";
             ledgerView.addActivity(destination, "NFT", "Transfers", "1 NFT", detail, false, txHash, "275,640", "Pending", routeStr, activeId, "10,000,000", activeId, destination);
