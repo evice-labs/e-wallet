@@ -14,6 +14,7 @@ ModalOverlay {
     required property var nftStore
 
     property var nftItem: null
+    property var resolvedMedia: null
     property string errorMessage: ""
     property string statusMessage: ""
 
@@ -21,12 +22,22 @@ ModalOverlay {
         id: theme
     }
 
+    function refreshMedia(forceRefresh) {
+        if (!modal.nftItem || !modal.nftStore)
+            return;
+        modal.nftStore.resolveMetadataForItem(modal.nftItem, !!forceRefresh, function (res) {
+            modal.resolvedMedia = res;
+        });
+    }
+
     function inspect(item) {
         modal.nftItem = item;
+        modal.resolvedMedia = modal.nftStore ? modal.nftStore.getResolvedMedia(item) : null;
         modal.errorMessage = "";
         modal.statusMessage = "";
         recipientInput.text = "";
         open();
+        refreshMedia(false);
     }
 
     function routeLabel() {
@@ -143,7 +154,7 @@ ModalOverlay {
                 // Explicit Metadata Warning or Details
                 Rectangle {
                     id: metaBox
-                    readonly property var metaInfo: (modal.nftStore && modal.nftItem) ? modal.nftStore.metadataStatusInfo(modal.nftItem.metadata_status) : {
+                    readonly property var metaInfo: (modal.nftStore && modal.nftItem) ? modal.nftStore.metadataStatusInfo(modal.nftItem.metadata_status, modal.resolvedMedia) : {
                         label: "",
                         severity: "ok",
                         isHealthy: true,
@@ -160,14 +171,44 @@ ModalOverlay {
                         id: metaBoxCol
                         anchors.fill: parent
                         anchors.margins: 8
-                        spacing: 4
+                        spacing: 6
 
-                        Text {
-                            text: "Metadata Status: " + metaBox.metaInfo.label
-                            color: metaBox.metaInfo.isHealthy ? theme.statusSuccess : (metaBox.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange)
-                            font.family: theme.fontFamily
-                            font.pixelSize: theme.fontSizeSmall
-                            font.weight: Font.Bold
+                        Rectangle {
+                            visible: !!(modal.resolvedMedia && modal.resolvedMedia.image_local_path)
+                            Layout.fillWidth: true
+                            implicitHeight: 160
+                            radius: theme.radiusTiny
+                            color: theme.bgSurface
+                            clip: true
+
+                            Image {
+                                anchors.fill: parent
+                                source: (modal.resolvedMedia && modal.resolvedMedia.image_local_path) ? ("file://" + modal.resolvedMedia.image_local_path) : ""
+                                fillMode: Image.PreserveAspectFit
+                                asynchronous: true
+                                cache: false
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Metadata Status: " + metaBox.metaInfo.label
+                                color: metaBox.metaInfo.isHealthy ? theme.statusSuccess : (metaBox.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange)
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fontSizeSmall
+                                font.weight: Font.Bold
+                            }
+
+                            Button {
+                                text: "Refresh Media"
+                                isCompact: true
+                                visible: !!(modal.nftItem && modal.nftItem.metadata && modal.nftItem.metadata.uri)
+                                onClicked: modal.refreshMedia(true)
+                            }
                         }
 
                         Text {
@@ -178,6 +219,52 @@ ModalOverlay {
                             font.family: theme.fontFamily
                             font.pixelSize: theme.fontSizeTiny
                             wrapMode: Text.WordWrap
+                        }
+
+                        Text {
+                            visible: !!(modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.name)
+                            Layout.fillWidth: true
+                            text: (modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.name) ? ("Asset Name: " + modal.resolvedMedia.parsed_metadata.name) : ""
+                            color: theme.textPrimary
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fontSizeSmall
+                            font.weight: Font.DemiBold
+                            wrapMode: Text.WordWrap
+                        }
+
+                        Text {
+                            visible: !!(modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.description)
+                            Layout.fillWidth: true
+                            text: (modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.description) ? String(modal.resolvedMedia.parsed_metadata.description) : ""
+                            color: theme.textSecondary
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fontSizeTiny
+                            wrapMode: Text.WordWrap
+                        }
+
+                        Flow {
+                            visible: !!(modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.attributes && modal.resolvedMedia.parsed_metadata.attributes.length > 0)
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Repeater {
+                                model: (modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.attributes) ? modal.resolvedMedia.parsed_metadata.attributes : []
+                                delegate: Rectangle {
+                                    implicitHeight: attrText.implicitHeight + 8
+                                    implicitWidth: attrText.implicitWidth + 14
+                                    radius: theme.radiusTiny
+                                    color: theme.bgSurfaceElevated
+
+                                    Text {
+                                        id: attrText
+                                        anchors.centerIn: parent
+                                        text: String(modelData.trait_type || "") + ": " + String(modelData.value !== undefined ? modelData.value : "")
+                                        color: theme.textPrimary
+                                        font.family: theme.fontMono
+                                        font.pixelSize: theme.fontSizeTiny
+                                    }
+                                }
+                            }
                         }
 
                         Text {

@@ -8,6 +8,7 @@ ModalOverlay {
 
     required property var bridge
     required property var accountStore
+    property var nftStore: null
 
     signal openRestoreWalletModal
     signal openIdentityModal
@@ -35,9 +36,20 @@ ModalOverlay {
     property bool isConfirmingDelete: false
     property string deleteError: ""
 
+    // NFT Media Privacy state
+    property string mediaPolicyStatus: ""
+    property string mediaPolicyError: ""
+
     onVisibleChanged: {
         if (visible) {
             refreshSessions(true);
+            if (modal.nftStore) {
+                modal.mediaPolicyStatus = "";
+                modal.mediaPolicyError = "";
+                modal.nftStore.refreshMediaPolicy(function () {
+                    storageApiUrlInput.text = modal.nftStore.logosStorageApiUrl || "";
+                });
+            }
         } else {
             isConfirmingDelete = false;
             deleteError = "";
@@ -1026,6 +1038,221 @@ ModalOverlay {
                                 font.pixelSize: theme.fontSizeTiny
                                 wrapMode: Text.WordWrap
                                 Layout.fillWidth: true
+                            }
+                        }
+                    }
+
+                    // CARD 4: NFT MEDIA & PRIVACY
+                    Card {
+                        Layout.fillWidth: true
+                        visible: modal.nftStore !== null
+                        title: "NFT Media & Privacy"
+
+                        ColumnLayout {
+                            width: parent.width
+                            spacing: 12
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: disclosureText.implicitHeight + 16
+                                radius: theme.radiusSmall
+                                color: theme.bgInsetTrough
+                                border.color: theme.borderSubtle
+                                border.width: 1
+
+                                Text {
+                                    id: disclosureText
+                                    anchors.fill: parent
+                                    anchors.margins: 8
+                                    text: modal.nftStore ? modal.nftStore.mediaDisclosureText : ""
+                                    color: theme.textSecondary
+                                    font.family: theme.fontFamily
+                                    font.pixelSize: theme.fontSizeTiny
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 2
+
+                                    Text {
+                                        text: "Centralized Media (Public Accounts)"
+                                        color: theme.textPrimary
+                                        font.family: theme.fontFamily
+                                        font.pixelSize: theme.fontSizeSmall
+                                        font.weight: Font.DemiBold
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: "Allow HTTP/HTTPS metadata & artwork fetches on public accounts"
+                                        color: theme.textMuted
+                                        font.family: theme.fontFamily
+                                        font.pixelSize: theme.fontSizeTiny
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+
+                                SegmentedBar {
+                                    TabButton {
+                                        text: "Enabled"
+                                        isActive: !!(modal.nftStore && modal.nftStore.centralizedMediaEnabled)
+                                        onClicked: {
+                                            if (!modal.nftStore)
+                                                return;
+                                            modal.mediaPolicyError = "";
+                                            modal.nftStore.updateMediaPolicy(true, modal.nftStore.allowCentralizedMediaForPrivate, storageApiUrlInput.text.trim(), function (res) {
+                                                modal.mediaPolicyStatus = (res && res.ok) ? "Saved" : "";
+                                                if (res && !res.ok)
+                                                    modal.mediaPolicyError = res.error || "Failed to save policy";
+                                            });
+                                        }
+                                    }
+
+                                    TabButton {
+                                        text: "Disabled"
+                                        isActive: !!(modal.nftStore && !modal.nftStore.centralizedMediaEnabled)
+                                        onClicked: {
+                                            if (!modal.nftStore)
+                                                return;
+                                            modal.mediaPolicyError = "";
+                                            modal.nftStore.updateMediaPolicy(false, false, storageApiUrlInput.text.trim(), function (res) {
+                                                modal.mediaPolicyStatus = (res && res.ok) ? "Saved" : "";
+                                                if (res && !res.ok)
+                                                    modal.mediaPolicyError = res.error || "Failed to save policy";
+                                            });
+                                        }
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+                                opacity: (modal.nftStore && modal.nftStore.centralizedMediaEnabled) ? 1.0 : 0.45
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 2
+
+                                    Text {
+                                        text: "Centralized Media (Private Accounts)"
+                                        color: (modal.nftStore && modal.nftStore.allowCentralizedMediaForPrivate) ? theme.accentOrange : theme.textPrimary
+                                        font.family: theme.fontFamily
+                                        font.pixelSize: theme.fontSizeSmall
+                                        font.weight: Font.DemiBold
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: "Never contact centralized hosts for Private accounts unless explicitly opted in"
+                                        color: theme.textMuted
+                                        font.family: theme.fontFamily
+                                        font.pixelSize: theme.fontSizeTiny
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+
+                                SegmentedBar {
+                                    enabled: !!(modal.nftStore && modal.nftStore.centralizedMediaEnabled)
+
+                                    TabButton {
+                                        text: "Blocked"
+                                        isActive: !(modal.nftStore && modal.nftStore.allowCentralizedMediaForPrivate)
+                                        onClicked: {
+                                            if (!modal.nftStore)
+                                                return;
+                                            modal.mediaPolicyError = "";
+                                            modal.nftStore.updateMediaPolicy(modal.nftStore.centralizedMediaEnabled, false, storageApiUrlInput.text.trim(), function (res) {
+                                                modal.mediaPolicyStatus = (res && res.ok) ? "Saved" : "";
+                                                if (res && !res.ok)
+                                                    modal.mediaPolicyError = res.error || "Failed to save policy";
+                                            });
+                                        }
+                                    }
+
+                                    TabButton {
+                                        text: "Opt-In"
+                                        isDestructive: true
+                                        isActive: !!(modal.nftStore && modal.nftStore.allowCentralizedMediaForPrivate)
+                                        onClicked: {
+                                            if (!modal.nftStore || !modal.nftStore.centralizedMediaEnabled)
+                                                return;
+                                            modal.mediaPolicyError = "";
+                                            modal.nftStore.updateMediaPolicy(true, true, storageApiUrlInput.text.trim(), function (res) {
+                                                modal.mediaPolicyStatus = (res && res.ok) ? "Saved" : "";
+                                                if (res && !res.ok)
+                                                    modal.mediaPolicyError = res.error || "Failed to save policy";
+                                            });
+                                        }
+                                    }
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+
+                                TextField {
+                                    id: storageApiUrlInput
+                                    Layout.fillWidth: true
+                                    label: "LOGOS STORAGE REST ENDPOINT"
+                                    placeholder: "http://127.0.0.1:8080"
+                                }
+
+                                Button {
+                                    Layout.alignment: Qt.AlignBottom
+                                    text: (modal.nftStore && modal.nftStore.isSavingMediaPolicy) ? "Saving..." : "Save"
+                                    isPrimary: true
+                                    isCompact: true
+                                    enabled: !(modal.nftStore && modal.nftStore.isSavingMediaPolicy)
+                                    onClicked: {
+                                        if (!modal.nftStore)
+                                            return;
+                                        modal.mediaPolicyError = "";
+                                        modal.nftStore.updateMediaPolicy(modal.nftStore.centralizedMediaEnabled, modal.nftStore.allowCentralizedMediaForPrivate, storageApiUrlInput.text.trim(), function (res) {
+                                            if (res && res.ok) {
+                                                modal.mediaPolicyStatus = "Saved";
+                                            } else {
+                                                modal.mediaPolicyStatus = "";
+                                                modal.mediaPolicyError = (res && res.error) ? String(res.error) : "Invalid Logos Storage URL";
+                                            }
+                                        });
+                                    }
+                                }
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Limits: 1 MiB JSON metadata • 16 MiB media assets. Assets exceeding limits or blocked by policy still show collection and token IDs."
+                                color: theme.textMuted
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fontSizeTiny
+                                wrapMode: Text.WordWrap
+                            }
+
+                            Text {
+                                visible: modal.mediaPolicyError.length > 0
+                                Layout.fillWidth: true
+                                text: modal.mediaPolicyError
+                                color: theme.statusDanger
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fontSizeSmall
+                                wrapMode: Text.WordWrap
+                            }
+
+                            Text {
+                                visible: modal.mediaPolicyStatus.length > 0
+                                text: modal.mediaPolicyStatus
+                                color: theme.statusSuccess
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fontSizeSmall
+                                font.weight: Font.DemiBold
                             }
                         }
                     }
