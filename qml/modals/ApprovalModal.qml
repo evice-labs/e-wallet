@@ -48,6 +48,10 @@ ModalOverlay {
             return "Propose • Native Transfer";
         if (rk === "token_transfer")
             return "Propose • Token Transfer";
+        if (rk === "nft_transfer")
+            return "Propose • Single NFT Transfer";
+        if (rk === "nft_initialize_holding")
+            return "Propose • Initialize NFT Holding";
         if (rk === "pub_tx")
             return "Propose • Multi-Actor Pub Tx";
         return "Propose • Contract Call";

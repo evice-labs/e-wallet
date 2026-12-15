@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "theme"
+import "controls"
 import "state"
 import "views"
 import "modals"
@@ -38,12 +39,24 @@ Rectangle {
         bridge: bridge
         accountStore: accountStore
     }
+    NftStore {
+        id: nftStore
+        bridge: bridge
+        accountStore: accountStore
+        onNftTransferSuccess: (txHash, detail, destination, routeStr) => {
+            var activeId = (accountStore.activeAccount && accountStore.activeAccount.account_id) ? accountStore.activeAccount.account_id : "";
+            ledgerView.addActivity(destination, "NFT", "Transfers", "1 NFT", detail, false, txHash, "275,640", "Pending", routeStr, activeId, "10,000,000", activeId, destination);
+        }
+        onNftInitSuccess: (txHash, accountId, definitionId) => {
+            ledgerView.addActivity(definitionId, "NFT Init", "Transfers", "0", "Initialize NFT Holding (" + nftStore.shortId(definitionId) + ")", false, txHash, "275,640", "Pending", "Account ➝ NFT Definition", accountId, "10,000,000", accountId, definitionId);
+        }
+    }
     ApprovalManager {
         id: approvalManager
         bridge: bridge
         accountStore: accountStore
         ledgerViewRef: ledgerView
-        onPromptReceived: prompt => approvalModal.open()
+        onPromptReceived: prompt => modalHost.openApproval()
     }
 
     // AUTO-LOCK IDLE TIMER (15 MINUTES)
@@ -81,7 +94,7 @@ Rectangle {
         visible: !bridge.isInitialized
         bridge: bridge
         accountStore: accountStore
-        onOpenRestoreModal: restoreWalletModal.open()
+        onOpenRestoreModal: modalHost.openRestoreWallet()
     }
 
     // LOCK SCREEN LIFECYCLE VIEW
@@ -91,7 +104,7 @@ Rectangle {
         visible: bridge.isInitialized && (bridge.isLocked || !accountStore.isReady)
         bridge: bridge
         accountStore: accountStore
-        onOpenRestoreModal: restoreWalletModal.open()
+        onOpenRestoreModal: modalHost.openRestoreWallet()
     }
 
     // RESPONSIVE DASHBOARD VIEW
@@ -102,21 +115,40 @@ Rectangle {
         spacing: 0
         visible: bridge.isInitialized && !bridge.isLocked && accountStore.isReady
 
+        property string activeView: "wallet" // "wallet" | "nfts"
         readonly property int responsiveBreakpoint: 880
         readonly property bool isNarrow: width < responsiveBreakpoint
-        readonly property bool isFlexible: height >= 700
-        readonly property real computedRow1H: isFlexible ? (height - 12) * 0.40 : 285
-        readonly property real computedRow2H: isFlexible ? (height - 12) * 0.60 : 410
+        readonly property bool isFlexible: bodyViewport.height >= 640
+        readonly property real computedRow1H: isFlexible ? (bodyViewport.height - 12) * 0.40 : 285
+        readonly property real computedRow2H: isFlexible ? (bodyViewport.height - 12) * 0.60 : 410
+
+        DashboardTopBar {
+            Layout.fillWidth: true
+            Layout.bottomMargin: 12
+            bridge: bridge
+            accountStore: accountStore
+            nftStore: nftStore
+            activeView: dashboardContainer.activeView
+            onSelectView: viewName => {
+                dashboardContainer.activeView = viewName;
+                flickable.contentY = 0;
+                if (viewName === "nfts" && nftStore && !nftStore.isLoading)
+                    nftStore.refreshAll();
+            }
+            onOpenCreateAccount: modalHost.openCreateAccount()
+            onOpenProfileModal: modalHost.openProfile()
+        }
 
         SeedBackupBanner {
             Layout.fillWidth: true
             Layout.bottomMargin: 10
             visible: bridge.needsSeedBackupNotice
-            onOpenBackupModal: revealSeedModal.open()
+            onOpenBackupModal: modalHost.openRevealSeed()
         }
 
         // SCROLLABLE BODY CONTAINER
         Item {
+            id: bodyViewport
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -126,7 +158,7 @@ Rectangle {
                 anchors.fill: parent
                 anchors.rightMargin: scrollTrack.visible ? 10 : 0
                 contentWidth: width
-                contentHeight: mainCol.implicitHeight
+                contentHeight: dashboardContainer.activeView === "wallet" ? mainCol.implicitHeight : nftGalleryView.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 flickableDirection: Flickable.VerticalFlick
@@ -152,6 +184,7 @@ Rectangle {
                     id: mainCol
                     width: flickable.width
                     spacing: 12
+                    visible: dashboardContainer.activeView === "wallet"
 
                     // SECTION 1: BALANCE & TRANSFER (Grid in Desktop / Stacked in Narrow)
                     GridLayout {
@@ -170,9 +203,7 @@ Rectangle {
                             Layout.preferredWidth: dashboardContainer.isNarrow ? -1 : 1
                             bridge: bridge
                             accountStore: accountStore
-                            onOpenCreateAccount: createAccountModal.open()
-                            onOpenProfileModal: profileModal.open()
-                            onOpenAddTokenModal: addTokenModal.open()
+                            onOpenAddTokenModal: modalHost.openAddToken()
                         }
 
                         TransferView {
@@ -214,7 +245,7 @@ Rectangle {
                                 accountStore: accountStore
                                 bridgeCtrl: bridgeCtrl
                                 ledgerViewRef: ledgerView
-                                onOpenInfoModal: infoData => infoModal.showInfo(infoData)
+                                onOpenInfoModal: infoData => modalHost.showInfo(infoData)
                             }
 
                             TestimonialsView {
@@ -239,105 +270,43 @@ Rectangle {
                             bridge: bridge
                             accountStore: accountStore
                             onOpenTxDetailModal: txData => {
-                                txDetailModal.inspect(txData);
+                                modalHost.inspectTx(txData);
                                 if (txData && !ledgerView.isL1BridgeTx(txData) && !/^Block #\d+$/.test(String(txData.block || ""))) {
                                     ledgerView.reconcilePendingTransactions();
                                 }
                             }
-                            onTxStatusUpdated: (txHash, block, isPending, isFailed) => txDetailModal.updateStatus(txHash, block, isPending, isFailed)
+                            onTxStatusUpdated: (txHash, block, isPending, isFailed) => modalHost.updateTxStatus(txHash, block, isPending, isFailed)
                         }
                     }
+                }
+
+                // DEDICATED VIEW: NFT GALLERY
+                NftGalleryView {
+                    id: nftGalleryView
+                    width: flickable.width
+                    minPageHeight: bodyViewport.height
+                    visible: dashboardContainer.activeView === "nfts"
+                    nftStore: nftStore
+                    accountStore: accountStore
+                    onOpenNftDetail: nftItem => modalHost.inspectNft(nftItem)
+                    onOpenNftSetup: modalHost.openNftSetup()
                 }
             }
 
             // STATIC VIEWPORT SCROLLBAR TRACK & THUMB
-            Rectangle {
+            ViewportScrollBar {
                 id: scrollTrack
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.topMargin: 2
-                anchors.bottomMargin: 2
-                width: 4
-                radius: 2
-                color: theme.bgSurfaceSubtle
-                visible: flickable.visibleArea.heightRatio < 1.0
-                z: 20
-
-                Rectangle {
-                    id: scrollThumb
-                    width: parent.width
-                    height: Math.max(30, flickable.visibleArea.heightRatio * scrollTrack.height)
-                    y: flickable.visibleArea.yPosition * scrollTrack.height
-                    radius: 2
-                    color: theme.borderActive
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    preventStealing: true
-                    function updateScroll(y) {
-                        var maxRatio = 1.0 - flickable.visibleArea.heightRatio;
-                        var ratio = Math.max(0, Math.min(maxRatio, (y - scrollThumb.height / 2) / scrollTrack.height));
-                        flickable.contentY = (ratio / maxRatio) * Math.max(0, flickable.contentHeight - flickable.height);
-                    }
-                    onPositionChanged: mouse => {
-                        if (pressed)
-                            updateScroll(mouse.y);
-                    }
-                    onPressed: mouse => updateScroll(mouse.y)
-                }
+                flickable: flickable
             }
         }
     }
 
     // GLOBAL MODAL DIALOGS
-    TxDetailModal {
-        id: txDetailModal
-        accountStore: accountStore
-    }
-    SettingsModal {
-        id: settingsModal
+    ModalHost {
+        id: modalHost
         bridge: bridge
         accountStore: accountStore
-        onOpenRestoreWalletModal: restoreWalletModal.open()
-        onOpenIdentityModal: identityModal.open()
-        onOpenRevealSeedModal: revealSeedModal.open()
-    }
-    RevealSeedModal {
-        id: revealSeedModal
-        bridge: bridge
-    }
-    ProfileModal {
-        id: profileModal
-        bridge: bridge
-        accountStore: accountStore
-        onOpenCreateAccount: createAccountModal.open()
-        onOpenSettingsModal: settingsModal.open()
-    }
-    RestoreWalletModal {
-        id: restoreWalletModal
-        bridge: bridge
-        accountStore: accountStore
-    }
-    CreateAccountModal {
-        id: createAccountModal
-        accountStore: accountStore
-    }
-    ApprovalModal {
-        id: approvalModal
         approvalManager: approvalManager
-    }
-    IdentityModal {
-        id: identityModal
-        bridge: bridge
-        accountStore: accountStore
-    }
-    AddTokenModal {
-        id: addTokenModal
-        accountStore: accountStore
-    }
-    InfoModal {
-        id: infoModal
+        nftStore: nftStore
     }
 }
