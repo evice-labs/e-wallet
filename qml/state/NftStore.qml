@@ -5,6 +5,7 @@ Item {
 
     required property var bridge
     required property var accountStore
+    property var storageBridge: null
 
     property var collections: []
     property var nfts: []
@@ -17,7 +18,19 @@ Item {
     property bool isSubmitting: false
     property string lastError: ""
 
+    // Logos Storage & Privacy-First NFT Media State
+    property bool centralizedMediaEnabled: true
+    property bool allowCentralizedMediaForPrivate: false
+    property string logosStorageApiUrl: "http://127.0.0.1:8080"
+    property int maxMetadataBytes: 1048576
+    property int maxMediaBytes: 16777216
+    property string mediaDisclosureText: "Fetching NFT metadata or media from centralized HTTP/HTTPS hosts reveals your IP address, fetch timing, and requested asset URLs to the host operator. Decentralized Logos Storage (logos:// / cid:) fetches use peer-to-peer transport (and Mix routing for private accounts). Centralized fetching can be disabled anytime and is never performed automatically for private accounts."
+    property var resolvedMediaByKey: ({})
+    property var _resolvingMediaKeys: ({})
+    property bool isSavingMediaPolicy: false
+
     signal nftsUpdated
+    signal mediaPolicyUpdated
     signal nftTransferSuccess(string txHash, string detail, string destination, string routeStr)
     signal nftInitSuccess(string txHash, string accountId, string definitionId)
 
@@ -31,6 +44,8 @@ Item {
                 nftStore.nfts = [];
                 nftStore.pendingCredits = [];
                 nftStore.selectedCollectionId = "";
+                nftStore.resolvedMediaByKey = ({});
+                nftStore._resolvingMediaKeys = ({});
                 nftStore.lastError = "";
             }
         }
@@ -59,7 +74,81 @@ Item {
         return s.substring(0, 8) + "..." + s.substring(s.length - 6);
     }
 
-    function metadataStatusInfo(statusObj) {
+    function _mediaStatusOverride(mediaRes) {
+        if (!mediaRes || !mediaRes.status)
+            return null;
+        var effectiveStatus = (mediaRes.image_status && (mediaRes.status === "resolved" || mediaRes.status === "cached")) ? String(mediaRes.image_status) : String(mediaRes.status);
+        if (effectiveStatus === "centralized_disabled") {
+            return {
+                label: "Centralized Media Disabled",
+                severity: "warning",
+                isHealthy: false,
+                detail: mediaRes.error ? String(mediaRes.error) : "Centralized HTTP/HTTPS media fetching is disabled in Settings."
+            };
+        }
+        if (effectiveStatus === "centralized_blocked_private") {
+            return {
+                label: "Private Account Protected",
+                severity: "warning",
+                isHealthy: false,
+                detail: mediaRes.error ? String(mediaRes.error) : "Centralized media hosts are never contacted for Private accounts unless explicitly opted in via Settings."
+            };
+        }
+        if (effectiveStatus === "payload_too_large") {
+            return {
+                label: "Media Exceeds Limit",
+                severity: "danger",
+                isHealthy: false,
+                detail: mediaRes.error ? String(mediaRes.error) : "NFT metadata or artwork exceeds the documented wallet payload size limit."
+            };
+        }
+        if (effectiveStatus === "requires_storage_module") {
+            return {
+                label: "Logos Storage Offline",
+                severity: "warning",
+                isHealthy: false,
+                detail: "Enable the Logos Storage module in Basecamp or configure a local Logos Storage API endpoint to fetch decentralized media."
+            };
+        }
+        if (effectiveStatus === "unsupported_scheme") {
+            return {
+                label: "Unsupported URI Scheme",
+                severity: "danger",
+                isHealthy: false,
+                detail: mediaRes.error ? String(mediaRes.error) : "Metadata URI uses an unsupported scheme."
+            };
+        }
+        if (effectiveStatus === "invalid_metadata") {
+            return {
+                label: "Invalid Metadata JSON",
+                severity: "danger",
+                isHealthy: false,
+                detail: mediaRes.error ? String(mediaRes.error) : "Metadata document failed strict schema validation."
+            };
+        }
+        if (effectiveStatus === "fetch_failed") {
+            return {
+                label: "Media Fetch Failed",
+                severity: "warning",
+                isHealthy: false,
+                detail: mediaRes.error ? String(mediaRes.error) : "Unable to retrieve off-chain NFT metadata or media."
+            };
+        }
+        if (effectiveStatus === "cached" || effectiveStatus === "resolved") {
+            return {
+                label: effectiveStatus === "cached" ? "Media Cached" : "Media Ready",
+                severity: "ok",
+                isHealthy: true,
+                detail: ""
+            };
+        }
+        return null;
+    }
+
+    function metadataStatusInfo(statusObj, mediaRes) {
+        var mediaOverride = _mediaStatusOverride(mediaRes);
+        if (mediaOverride)
+            return mediaOverride;
         if (!statusObj || !statusObj.status) {
             return {
                 label: "Metadata Unverified",
@@ -109,12 +198,234 @@ Item {
         };
     }
 
+    function mediaKeyForItem(item) {
+        if (!item)
+            return "";
+        var uri = (item.metadata && item.metadata.uri) ? String(item.metadata.uri).trim() : "";
+        var priv = item.privacy === "private" ? "priv" : "pub";
+        return priv + "::" + String(item.definition_id || "") + "::" + uri;
+    }
+
+    function getResolvedMedia(item) {
+        var key = mediaKeyForItem(item);
+        if (!key)
+            return null;
+        return resolvedMediaByKey[key] || null;
+    }
+
+    function _storeResolvedMedia(key, mediaObj) {
+        if (!key)
+            return;
+        var copy = Object.assign({}, resolvedMediaByKey);
+        copy[key] = mediaObj;
+        resolvedMediaByKey = copy;
+    }
+
     function refreshAll() {
         if (!bridge || !bridge.isInitialized || bridge.isLocked)
             return;
+        refreshMediaPolicy();
         refreshPrograms();
         refreshCollections();
         refreshPendingCredits();
+    }
+
+    function refreshMediaPolicy(callback) {
+        if (!bridge)
+            return;
+        bridge.invoke("getMediaPrivacyPolicy", [], function (res) {
+            if (res && res.ok) {
+                if (res.centralized_media_fetch_enabled !== undefined)
+                    nftStore.centralizedMediaEnabled = !!res.centralized_media_fetch_enabled;
+                if (res.allow_centralized_media_for_private_accounts !== undefined)
+                    nftStore.allowCentralizedMediaForPrivate = !!res.allow_centralized_media_for_private_accounts;
+                if (res.logos_storage_api_url !== undefined)
+                    nftStore.logosStorageApiUrl = String(res.logos_storage_api_url || "");
+                if (res.max_metadata_bytes !== undefined)
+                    nftStore.maxMetadataBytes = Number(res.max_metadata_bytes);
+                if (res.max_media_bytes !== undefined)
+                    nftStore.maxMediaBytes = Number(res.max_media_bytes);
+                if (res.disclosure)
+                    nftStore.mediaDisclosureText = String(res.disclosure);
+                nftStore.mediaPolicyUpdated();
+            }
+            if (callback)
+                callback(res);
+        });
+    }
+
+    function updateMediaPolicy(centralizedEnabled, allowPrivate, storageUrl, callback) {
+        if (!bridge || nftStore.isSavingMediaPolicy)
+            return;
+        nftStore.isSavingMediaPolicy = true;
+        bridge.invoke("setMediaPrivacyPolicy", [!!centralizedEnabled, !!allowPrivate, String(storageUrl || "")], function (res) {
+            nftStore.isSavingMediaPolicy = false;
+            if (res && res.ok) {
+                nftStore.centralizedMediaEnabled = !!res.centralized_media_fetch_enabled;
+                nftStore.allowCentralizedMediaForPrivate = !!res.allow_centralized_media_for_private_accounts;
+                nftStore.logosStorageApiUrl = String(res.logos_storage_api_url || "");
+                nftStore.resolvedMediaByKey = ({});
+                nftStore._resolvingMediaKeys = ({});
+                nftStore.mediaPolicyUpdated();
+                _resolveVisibleItemsMedia();
+            }
+            if (callback)
+                callback(res);
+        });
+    }
+
+    function uploadMediaFile(filePath, mimeType, advertise, callback) {
+        if (!bridge)
+            return;
+        bridge.invoke("uploadNftMedia", [String(filePath || ""), String(mimeType || ""), advertise !== false], function (res) {
+            if (res && res.ok) {
+                if (callback)
+                    callback(res);
+                return;
+            }
+            if (nftStore.storageBridge) {
+                nftStore.storageBridge.uploadFile(filePath, advertise !== false, function (sbRes) {
+                    if (callback)
+                        callback(sbRes);
+                });
+            } else if (callback) {
+                callback(res || {
+                    ok: false,
+                    error: "Logos Storage unavailable"
+                });
+            }
+        });
+    }
+
+    function _finishAssetViaStorageModule(itemKey, metadataRes, isPriv, standardStr, callback) {
+        if (!nftStore.storageBridge || !metadataRes || metadataRes.image_status !== "requires_storage_module" || !metadataRes.image_cid || !metadataRes.image_staging_path) {
+            _storeResolvedMedia(itemKey, metadataRes);
+            if (callback)
+                callback(metadataRes);
+            return;
+        }
+        nftStore.storageBridge.downloadCidToPath(metadataRes.image_cid, metadataRes.image_staging_path, nftStore.maxMediaBytes, isPriv, function (dlAsset) {
+            if (!dlAsset || !dlAsset.ok) {
+                var mergedErr = Object.assign({}, metadataRes);
+                mergedErr.image_status = (dlAsset && dlAsset.status) ? String(dlAsset.status) : "requires_storage_module";
+                if (dlAsset && dlAsset.error)
+                    mergedErr.error = String(dlAsset.error);
+                _storeResolvedMedia(itemKey, mergedErr);
+                if (callback)
+                    callback(mergedErr);
+                return;
+            }
+            bridge.invoke("ingestNftMediaFile", [metadataRes.image_uri || ("logos://" + metadataRes.image_cid), "asset", metadataRes.image_staging_path, dlAsset.mime_type || "", standardStr, isPriv], function (ingAsset) {
+                var merged = Object.assign({}, metadataRes);
+                if (ingAsset && ingAsset.ok) {
+                    merged.image_status = "resolved";
+                    merged.image_local_path = ingAsset.local_path ? String(ingAsset.local_path) : "";
+                    merged.image_mime_type = ingAsset.mime_type ? String(ingAsset.mime_type) : "";
+                    merged.image_size_bytes = Number(ingAsset.size_bytes || 0);
+                } else {
+                    merged.image_status = "fetch_failed";
+                    merged.error = (ingAsset && ingAsset.error) ? String(ingAsset.error) : "Failed ingesting staged artwork";
+                }
+                _storeResolvedMedia(itemKey, merged);
+                if (callback)
+                    callback(merged);
+            });
+        });
+    }
+
+    function resolveMetadataForItem(item, forceRefresh, callback) {
+        if (!bridge || !item)
+            return;
+        var uri = (item.metadata && item.metadata.uri) ? String(item.metadata.uri).trim() : "";
+        if (!uri)
+            return;
+        var key = mediaKeyForItem(item);
+        if (!forceRefresh && resolvedMediaByKey[key]) {
+            if (callback)
+                callback(resolvedMediaByKey[key]);
+            return;
+        }
+        if (_resolvingMediaKeys[key])
+            return;
+        _resolvingMediaKeys[key] = true;
+
+        var standardStr = (item.metadata && item.metadata.standard) ? String(item.metadata.standard) : "simple";
+        var isPriv = item.privacy === "private";
+
+        function finish(resObj) {
+            delete _resolvingMediaKeys[key];
+            if (resObj)
+                _storeResolvedMedia(key, resObj);
+            if (callback)
+                callback(resObj);
+        }
+
+        bridge.invoke("resolveNftMetadata", [uri, standardStr, isPriv], function (res) {
+            if (!res || res.ok === false) {
+                finish({
+                    status: "fetch_failed",
+                    uri: uri,
+                    error: (res && res.error) ? String(res.error) : "Metadata resolution error"
+                });
+                return;
+            }
+            if (res.status === "requires_storage_module" && nftStore.storageBridge && res.cid && res.staging_path) {
+                nftStore.storageBridge.downloadCidToPath(res.cid, res.staging_path, nftStore.maxMetadataBytes, isPriv, function (dlMeta) {
+                    if (!dlMeta || !dlMeta.ok) {
+                        var offlineRes = Object.assign({}, res);
+                        offlineRes.status = (dlMeta && dlMeta.status) ? String(dlMeta.status) : "requires_storage_module";
+                        if (dlMeta && dlMeta.error)
+                            offlineRes.error = String(dlMeta.error);
+                        finish(offlineRes);
+                        return;
+                    }
+                    bridge.invoke("ingestNftMediaFile", [uri, "metadata", res.staging_path, dlMeta.mime_type || "application/json", standardStr, isPriv], function (ingMeta) {
+                        if (!ingMeta || !ingMeta.ok) {
+                            finish({
+                                status: "invalid_metadata",
+                                uri: uri,
+                                error: (ingMeta && ingMeta.error) ? String(ingMeta.error) : "Invalid metadata JSON"
+                            });
+                            return;
+                        }
+                        var combined = {
+                            ok: true,
+                            status: "resolved",
+                            uri: uri,
+                            is_private_account: isPriv,
+                            source_kind: "logos_storage",
+                            from_cache: false,
+                            metadata_cached_path: ingMeta.local_path || "",
+                            parsed_metadata: ingMeta.parsed_metadata || null,
+                            image_uri: ingMeta.image_uri || "",
+                            image_status: ingMeta.image_status || "",
+                            image_local_path: ingMeta.image_local_path || "",
+                            image_cid: ingMeta.image_cid || "",
+                            image_staging_path: ingMeta.image_staging_path || "",
+                            disclosure: res.disclosure || nftStore.mediaDisclosureText
+                        };
+                        delete _resolvingMediaKeys[key];
+                        _finishAssetViaStorageModule(key, combined, isPriv, standardStr, callback);
+                    });
+                });
+                return;
+            }
+            if ((res.status === "resolved" || res.status === "cached") && res.image_status === "requires_storage_module") {
+                delete _resolvingMediaKeys[key];
+                _finishAssetViaStorageModule(key, res, isPriv, standardStr, callback);
+                return;
+            }
+            finish(res);
+        });
+    }
+
+    function _resolveVisibleItemsMedia() {
+        if (!Array.isArray(nftStore.nfts))
+            return;
+        var limit = Math.min(nftStore.nfts.length, 24);
+        for (var i = 0; i < limit; i++) {
+            resolveMetadataForItem(nftStore.nfts[i], false, null);
+        }
     }
 
     function refreshPrograms() {
@@ -155,6 +466,7 @@ Item {
                 }
                 nftStore.lastError = "";
                 nftStore.nftsUpdated();
+                _resolveVisibleItemsMedia();
             } else {
                 nftStore.lastError = (res && res.error) ? String(res.error) : "Failed to load NFT holdings";
             }

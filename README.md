@@ -83,7 +83,7 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
   - **Danger Zone (Account Deletion):** Secure inline confirmation with automatic fallback account selection and dashboard redirection.
   - **Master Vault Password Change:** Re-encrypt the Argon2id keystore with new passphrase credentials directly from the settings interface.
   - **Event-Driven Connected dApp Session Management:** Automatically refreshes active external dApp sessions on modal visibility, wallet state changes, and application focus without background polling timers, displaying full untruncated `session_id`s with 1-click session revocation.
-  - **Storage Telemetry, Recovery Phrase Reveal & Keystore Actions:** Copy on-disk vault storage locations, check **Recovery Phrase** backup status (`Backed up` / `Not backed up yet` / `Legacy`), reveal encrypted phrases via password-gated `RevealSeedModal.qml`, restore vaults from seed phrase, and open ZK identity accountability.
+  - **Storage Telemetry, Recovery Phrase Reveal, NFT Media Privacy & Keystore Actions:** Copy on-disk vault storage locations, check **Recovery Phrase** backup status (`Backed up` / `Not backed up yet` / `Legacy`), reveal encrypted phrases via password-gated `RevealSeedModal.qml`, restore vaults from seed phrase, configure **NFT Media & Privacy** controls (`Centralized Media (Public Accounts)`, `Centralized Media (Private Accounts)` opt-in/block, explicit IP/timing disclosure, Logos Storage REST endpoint, and payload size limits), and open ZK identity accountability.
   - **Synchronized Scrollbar Navigation:** Integrated static scroll track with a white (`theme.textPrimary`) thumb matching `InfoSections.qml`, providing effortless navigation across all settings categories.
 
 ### 8. Informed Consent dApp Approvals & Program Source Verification
@@ -105,8 +105,8 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
 - Demonstrates decentralized anonymous voting: citizen verification via Master Commitment, proposal-scoped nullifiers for Sybil-resistance (1 citizen = 1 vote per proposal, unlinkable across proposals), and BIP-340 Schnorr signed ballot submission via `proposeContractCall`.
 
 ### 11. Dedicated NFT Wallet, Collection Grouping & Private Credits
-- **Dedicated NFT Portfolio Workspace (`DashboardTopBar.qml`, `NftGalleryView.qml`, `NftStore.qml`):** Accessed via the `NFTs` tab in the global top bar (displaying owned NFT counts or pending-credit badges), rendering a full-viewport gallery across public and private LEZ accounts (`Active Account` / `All Accounts` filter), collection filter pills with item counts, pending private credit claim triggers, an empty-state `+ Initialize NFT Holding` call to action, and explicit metadata status badges so assets with missing or unresolvable metadata are never hidden.
-- **Inspection, Transfers & Slot Setup (`NftDetailModal.qml`, `NftSetupModal.qml`, `ApprovalModal.qml`):** Inspect collection/token identifiers and metadata, initialize `nft_core` holding slots before receiving assets, propose NFT transfers to Base58/`Public/`/`Private/`/`npk:vpk`/`.lez` recipients, and label `nft_transfer` / `nft_initialize_holding` approval scopes clearly.
+- **Dedicated NFT Portfolio Workspace (`DashboardTopBar.qml`, `NftGalleryView.qml`, `NftStore.qml`, `LogosStorageBridge.qml`):** Accessed via the `NFTs` tab in the global top bar (displaying owned NFT counts or pending-credit badges), rendering a full-viewport gallery across public and private LEZ accounts (`Active Account` / `All Accounts` filter), collection filter pills with item counts, pending private credit claim triggers, cached artwork thumbnails via `logos-storage-module` IPC (`LogosStorageBridge.qml`) or controlled HTTP, an empty-state `+ Initialize NFT Holding` call to action, and explicit metadata/privacy status badges so disabled, blocked, oversized, or unresolvable assets are never hidden.
+- **Inspection, Transfers & Slot Setup (`NftDetailModal.qml`, `NftSetupModal.qml`, `ApprovalModal.qml`):** Inspect collection/token identifiers, parsed JSON descriptions, trait chips, and artwork previews with manual `"Refresh Media"`, initialize `nft_core` holding slots before receiving assets, propose NFT transfers to Base58/`Public/`/`Private/`/`npk:vpk`/`.lez` recipients, and label `nft_transfer` / `nft_initialize_holding` approval scopes clearly.
 
 ## Directory Structure
 
@@ -140,8 +140,9 @@ e-wallet-ui/
 │   │   └── qmldir
 │   ├── state/                      # State & IPC controllers (Logic Layer)
 │   │   ├── WalletBridge.qml        # IPC bridge to e_wallet_core (+ Mock harness)
+│   │   ├── LogosStorageBridge.qml  # IPC bridge to Basecamp storage_module (Mix & DHT privacy flags)
 │   │   ├── AccountStore.qml        # Reactive multi-account controller (Persistence across locks, label map & deletion)
-│   │   ├── NftStore.qml            # Reactive NFT inventory, collection grouping & pending private credit controller
+│   │   ├── NftStore.qml            # Reactive NFT inventory, collection grouping, media resolver & private credit controller
 │   │   ├── TransferController.qml  # Automated 4-way transfer route & LNS lookup controller
 │   │   ├── FundingBridgeController.qml # EmPoWer mining & L1 ChannelDeposit bridge IPC controller
 │   │   ├── TestimonialController.qml   # On-chain zkVM testimonial broadcast controller

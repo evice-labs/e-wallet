@@ -7,3 +7,4 @@ TestimonialController 1.0 TestimonialController.qml
 ApprovalManager 1.0 ApprovalManager.qml
 GasCalculator 1.0 GasCalculator.qml
 NftStore 1.0 NftStore.qml
+LogosStorageBridge 1.0 LogosStorageBridge.qml

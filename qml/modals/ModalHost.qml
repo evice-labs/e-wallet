@@ -64,6 +64,7 @@ Item {
         id: settingsModal
         bridge: modalHost.bridge
         accountStore: modalHost.accountStore
+        nftStore: modalHost.nftStore
         onOpenRestoreWalletModal: restoreWalletModal.open()
         onOpenIdentityModal: identityModal.open()
         onOpenRevealSeedModal: revealSeedModal.open()

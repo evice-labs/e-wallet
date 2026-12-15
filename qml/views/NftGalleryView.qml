@@ -242,9 +242,11 @@ Card {
                 model: galleryCard.visibleItems
                 delegate: Rectangle {
                     id: nftTile
-                    readonly property var metaInfo: galleryCard.nftStore.metadataStatusInfo(modelData.metadata_status)
+                    readonly property var mediaRes: galleryCard.nftStore ? galleryCard.nftStore.getResolvedMedia(modelData) : null
+                    readonly property var metaInfo: galleryCard.nftStore.metadataStatusInfo(modelData.metadata_status, mediaRes)
                     readonly property bool isMaster: modelData.holding_kind && modelData.holding_kind.kind === "master"
                     readonly property bool isPriv: modelData.privacy === "private"
+                    readonly property string artworkPath: (mediaRes && mediaRes.image_local_path) ? String(mediaRes.image_local_path) : ""
 
                     Layout.fillWidth: true
                     implicitHeight: tileCol.implicitHeight + 20
@@ -258,6 +260,51 @@ Card {
                         anchors.fill: parent
                         anchors.margins: 10
                         spacing: 6
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: 132
+                            radius: theme.radiusTiny
+                            color: theme.bgInsetTrough
+                            clip: true
+
+                            Image {
+                                anchors.fill: parent
+                                visible: nftTile.artworkPath.length > 0 && status === Image.Ready
+                                source: nftTile.artworkPath.length > 0 ? ("file://" + nftTile.artworkPath) : ""
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                cache: false
+                            }
+
+                            Column {
+                                anchors.centerIn: parent
+                                width: parent.width - 20
+                                spacing: 4
+                                visible: nftTile.artworkPath.length === 0
+
+                                Text {
+                                    width: parent.width
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: (nftTile.mediaRes && nftTile.mediaRes.parsed_metadata && nftTile.mediaRes.parsed_metadata.name) ? nftTile.mediaRes.parsed_metadata.name : (modelData.collection_name || "NFT Holding")
+                                    color: theme.textPrimary
+                                    font.family: theme.fontFamily
+                                    font.pixelSize: theme.fontSizeSmall
+                                    font.weight: Font.DemiBold
+                                    elide: Text.ElideRight
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: nftTile.metaInfo.label
+                                    color: nftTile.metaInfo.isHealthy ? theme.textSecondary : (nftTile.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange)
+                                    font.family: theme.fontMono
+                                    font.pixelSize: theme.fontSizeTiny
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
 
                         RowLayout {
                             Layout.fillWidth: true
