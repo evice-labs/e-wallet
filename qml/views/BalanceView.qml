@@ -9,7 +9,7 @@ Card {
     required property var bridge
     required property var accountStore
 
-    implicitHeight: 295
+    implicitHeight: Math.max(295, balanceBody.implicitHeight + 88)
 
     signal openAddTokenModal
     property string activeAssetTab: "native" // "native" | "tokens"
@@ -18,6 +18,7 @@ Card {
     title: "Your Balance"
 
     ColumnLayout {
+        id: balanceBody
         anchors.fill: parent
         spacing: 12
 

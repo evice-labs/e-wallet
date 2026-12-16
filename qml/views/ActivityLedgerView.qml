@@ -15,7 +15,7 @@ Card {
         id: gasCalc
     }
 
-    implicitHeight: 520
+    implicitHeight: Math.max(430, ledgerBody.implicitHeight + 88)
 
     signal openTxDetailModal(var txData)
 
@@ -502,6 +502,7 @@ Card {
     title: "Activity Feed & Transaction Ledger"
 
     ColumnLayout {
+        id: ledgerBody
         anchors.fill: parent
         spacing: 8
 
