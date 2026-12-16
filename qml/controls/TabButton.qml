@@ -98,6 +98,9 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: control.cursorShape
-        onClicked: control.clicked()
+        onClicked: {
+            control.forceActiveFocus();
+            control.clicked();
+        }
     }
 }

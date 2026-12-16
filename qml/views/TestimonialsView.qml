@@ -11,7 +11,7 @@ Card {
     property var testimonialCtrl: null
     property var ledgerViewRef: null
 
-    implicitHeight: 200
+    implicitHeight: Math.max(204, testimonialBody.implicitHeight + 88)
     title: "Testimonial & Broadcast"
 
     Connections {
@@ -29,6 +29,7 @@ Card {
     }
 
     ColumnLayout {
+        id: testimonialBody
         anchors.fill: parent
         spacing: 8
 

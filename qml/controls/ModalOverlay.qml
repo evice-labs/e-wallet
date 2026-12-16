@@ -71,7 +71,7 @@ Item {
         // Eat clicks inside modal dialog
         MouseArea {
             anchors.fill: parent
-            onClicked: {}
+            onPressed: dialogCard.forceActiveFocus()
         }
 
         ColumnLayout {

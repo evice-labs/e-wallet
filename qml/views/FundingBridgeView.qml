@@ -25,7 +25,7 @@ Card {
         }
     }
 
-    implicitHeight: 186
+    implicitHeight: Math.max(196, bridgeBody.implicitHeight + 88)
     title: "EmPoWer Mining & L1 → LEZ Bridge"
 
     Connections {
@@ -43,6 +43,7 @@ Card {
     }
 
     ColumnLayout {
+        id: bridgeBody
         anchors.fill: parent
         spacing: 10
 

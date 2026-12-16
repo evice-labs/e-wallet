@@ -11,7 +11,7 @@ Card {
     property var transferCtrl: null
     property var ledgerViewRef: null
 
-    implicitHeight: 295
+    implicitHeight: Math.max(295, transferBody.implicitHeight + 88)
 
     property string feedbackMessage: ""
     property bool isSuccessFeedback: false
@@ -99,6 +99,7 @@ Card {
     }
 
     ColumnLayout {
+        id: transferBody
         anchors.fill: parent
         spacing: 8
 

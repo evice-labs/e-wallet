@@ -125,8 +125,10 @@ Item {
         hoverEnabled: control.enabled
         cursorShape: control.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: {
-            if (control.enabled)
+            if (control.enabled) {
+                control.forceActiveFocus();
                 control.clicked();
+            }
         }
     }
 }
