@@ -12,10 +12,18 @@ Card {
     signal openNftDetail(var nftItem)
     signal openNftSetup
 
-    title: "NFT Collections"
-    subtitle: "Public & Shielded Non-Fungible Assets"
-    property real minPageHeight: 360
-    implicitHeight: Math.max(minPageHeight, bodyCol.implicitHeight + 92)
+    title: {
+        if (!nftStore || !nftStore.selectedCollectionId)
+            return "NFT Holdings";
+        for (var i = 0; i < (nftStore.collections ? nftStore.collections.length : 0); i++) {
+            if (nftStore.collections[i].definition_id === nftStore.selectedCollectionId)
+                return nftStore.collections[i].name || "NFT Holdings";
+        }
+        return "NFT Holdings";
+    }
+    subtitle: "Showing " + galleryCard.visibleItems.length + " asset(s)"
+    property real minPageHeight: 260
+    implicitHeight: Math.max(minPageHeight, bodyCol.implicitHeight + 88)
 
     readonly property var visibleItems: {
         if (!nftStore || !Array.isArray(nftStore.nfts))
@@ -32,158 +40,10 @@ Card {
         return out;
     }
 
-    headerRight: Component {
-        RowLayout {
-            spacing: 8
-
-            Button {
-                visible: galleryCard.nftStore && galleryCard.nftStore.pendingCredits && galleryCard.nftStore.pendingCredits.length > 0
-                text: galleryCard.nftStore.isClaiming ? "Claiming..." : ("Claim " + galleryCard.nftStore.pendingCredits.length + " Pending")
-                isPrimary: true
-                isCompact: true
-                enabled: !galleryCard.nftStore.isClaiming
-                onClicked: galleryCard.nftStore.claimPendingCredits(function (res) {
-                    if (res && !res.ok && galleryCard.nftStore.bridge) {
-                        galleryCard.nftStore.bridge.toastRequested(res.error || "Failed to claim pending NFT credits", "error");
-                    } else if (galleryCard.nftStore.bridge) {
-                        galleryCard.nftStore.bridge.toastRequested("Claimed pending private NFT credit(s)", "success");
-                    }
-                })
-            }
-
-            SegmentedBar {
-                TabButton {
-                    text: "Active Account"
-                    isActive: galleryCard.nftStore && galleryCard.nftStore.scopeFilter === "active"
-                    onClicked: {
-                        galleryCard.nftStore.scopeFilter = "active";
-                        galleryCard.nftStore.refreshCollections();
-                    }
-                }
-                TabButton {
-                    text: "All Accounts"
-                    isActive: galleryCard.nftStore && galleryCard.nftStore.scopeFilter === "all"
-                    onClicked: {
-                        galleryCard.nftStore.scopeFilter = "all";
-                        galleryCard.nftStore.refreshCollections();
-                    }
-                }
-            }
-
-            Button {
-                text: "+ Manage"
-                isCompact: true
-                onClicked: galleryCard.openNftSetup()
-            }
-
-            Button {
-                iconSource: "../assets/icons/Refresh.png"
-                isCompact: true
-                enabled: galleryCard.nftStore && !galleryCard.nftStore.isLoading
-                onClicked: galleryCard.nftStore.refreshAll()
-            }
-        }
-    }
-
     ColumnLayout {
         id: bodyCol
         width: parent.width
         spacing: 12
-
-        // Error banner (non-fatal)
-        Rectangle {
-            visible: galleryCard.nftStore && galleryCard.nftStore.lastError.length > 0
-            Layout.fillWidth: true
-            implicitHeight: errText.implicitHeight + 14
-            radius: theme.radiusSmall
-            color: Qt.rgba(theme.statusDanger.r, theme.statusDanger.g, theme.statusDanger.b, 0.14)
-
-            Text {
-                id: errText
-                anchors.fill: parent
-                anchors.margins: 8
-                text: galleryCard.nftStore ? galleryCard.nftStore.lastError : ""
-                color: theme.statusDanger
-                font.family: theme.fontFamily
-                font.pixelSize: theme.fontSizeSmall
-                wrapMode: Text.WordWrap
-            }
-        }
-
-        // Collection filter pills (always includes item counts + metadata status)
-        Flow {
-            Layout.fillWidth: true
-            spacing: 8
-            visible: galleryCard.nftStore && galleryCard.nftStore.collections && galleryCard.nftStore.collections.length > 0
-
-            Rectangle {
-                height: 32
-                width: allColLabel.implicitWidth + 20
-                radius: theme.radiusSmall
-                color: (galleryCard.nftStore.selectedCollectionId === "") ? theme.borderActive : theme.bgSurfaceElevated
-
-                Text {
-                    id: allColLabel
-                    anchors.centerIn: parent
-                    text: "All Collections (" + (galleryCard.nftStore.nfts ? galleryCard.nftStore.nfts.length : 0) + ")"
-                    color: theme.textPrimary
-                    font.family: theme.fontFamily
-                    font.pixelSize: theme.fontSizeSmall
-                    font.weight: Font.DemiBold
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: galleryCard.nftStore.selectedCollectionId = ""
-                }
-            }
-
-            Repeater {
-                model: galleryCard.nftStore ? galleryCard.nftStore.collections : []
-                delegate: Rectangle {
-                    id: colPill
-                    readonly property var metaInfo: galleryCard.nftStore.metadataStatusInfo(modelData.metadata_status)
-                    readonly property bool isSelected: galleryCard.nftStore.selectedCollectionId === modelData.definition_id
-                    height: 32
-                    width: pillRow.implicitWidth + 20
-                    radius: theme.radiusSmall
-                    color: isSelected ? theme.borderActive : theme.bgSurfaceElevated
-                    border.width: colPill.metaInfo.isHealthy ? 0 : 1
-                    border.color: colPill.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange
-
-                    Row {
-                        id: pillRow
-                        anchors.centerIn: parent
-                        spacing: 6
-
-                        Rectangle {
-                            width: 6
-                            height: 6
-                            radius: 3
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: colPill.metaInfo.isHealthy ? theme.statusSuccess : (colPill.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange)
-                        }
-
-                        Text {
-                            text: modelData.name + " (" + modelData.owned_count + ")"
-                            color: theme.textPrimary
-                            font.family: theme.fontFamily
-                            font.pixelSize: theme.fontSizeSmall
-                            font.weight: isSelected ? Font.Bold : Font.Medium
-                        }
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            galleryCard.nftStore.selectedCollectionId = isSelected ? "" : modelData.definition_id;
-                        }
-                    }
-                }
-            }
-        }
 
         // Empty State
         Rectangle {

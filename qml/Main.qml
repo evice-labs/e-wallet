@@ -87,6 +87,7 @@ Rectangle {
         onPressed: mouse => {
             if (idleTimer.running)
                 idleTimer.restart();
+            root.forceActiveFocus();
             mouse.accepted = false;
         }
     }
@@ -120,28 +121,13 @@ Rectangle {
         visible: bridge.isInitialized && !bridge.isLocked && accountStore.isReady
 
         property string activeView: "wallet" // "wallet" | "nfts"
-        readonly property int responsiveBreakpoint: 880
+        readonly property int responsiveBreakpoint: 920
         readonly property bool isNarrow: width < responsiveBreakpoint
         readonly property bool isFlexible: bodyViewport.height >= 640
-        readonly property real computedRow1H: isFlexible ? (bodyViewport.height - 12) * 0.40 : 285
-        readonly property real computedRow2H: isFlexible ? (bodyViewport.height - 12) * 0.60 : 410
-
-        DashboardTopBar {
-            Layout.fillWidth: true
-            Layout.bottomMargin: 12
-            bridge: bridge
-            accountStore: accountStore
-            nftStore: nftStore
-            activeView: dashboardContainer.activeView
-            onSelectView: viewName => {
-                dashboardContainer.activeView = viewName;
-                flickable.contentY = 0;
-                if (viewName === "nfts" && nftStore && !nftStore.isLoading)
-                    nftStore.refreshAll();
-            }
-            onOpenCreateAccount: modalHost.openCreateAccount()
-            onOpenProfileModal: modalHost.openProfile()
-        }
+        readonly property real row1MinH: activeView === "wallet" ? Math.max(295, navCard.implicitHeight, balanceView.implicitHeight, transferView.implicitHeight) : Math.max(295, navCard.implicitHeight, nftOverviewCard.implicitHeight)
+        readonly property real row2MinH: Math.max(430, bridgeView.implicitHeight + 12 + testimonialView.implicitHeight, ledgerView.implicitHeight)
+        readonly property real computedRow1H: Math.max(row1MinH, isFlexible ? (bodyViewport.height - 12) * 0.40 : row1MinH)
+        readonly property real computedRow2H: Math.max(row2MinH, isFlexible ? (bodyViewport.height - 12) * 0.60 : row2MinH)
 
         SeedBackupBanner {
             Layout.fillWidth: true
@@ -162,7 +148,7 @@ Rectangle {
                 anchors.fill: parent
                 anchors.rightMargin: scrollTrack.visible ? 10 : 0
                 contentWidth: width
-                contentHeight: dashboardContainer.activeView === "wallet" ? mainCol.implicitHeight : nftGalleryView.implicitHeight
+                contentHeight: dashboardCol.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
                 flickableDirection: Flickable.VerticalFlick
@@ -184,27 +170,51 @@ Rectangle {
                     }
                 }
 
+                TapHandler {
+                    onTapped: root.forceActiveFocus()
+                }
+
                 ColumnLayout {
-                    id: mainCol
+                    id: dashboardCol
                     width: flickable.width
                     spacing: 12
-                    visible: dashboardContainer.activeView === "wallet"
 
-                    // SECTION 1: BALANCE & TRANSFER (Grid in Desktop / Stacked in Narrow)
+                    // ROW 1: NAVIGATION BENTO CARD + PRIMARY WORKSPACE CARDS
                     GridLayout {
                         id: row1Grid
                         Layout.fillWidth: true
-                        columns: dashboardContainer.isNarrow ? 1 : 2
+                        columns: dashboardContainer.isNarrow ? 1 : (dashboardContainer.activeView === "wallet" ? 3 : 2)
                         columnSpacing: 12
                         rowSpacing: 12
                         Layout.preferredHeight: dashboardContainer.isNarrow ? -1 : dashboardContainer.computedRow1H
 
-                        BalanceView {
-                            id: balanceView
-                            Layout.fillWidth: true
+                        DashboardNavCard {
+                            id: navCard
+                            isHorizontal: dashboardContainer.isNarrow
+                            Layout.fillWidth: dashboardContainer.isNarrow
+                            Layout.preferredWidth: dashboardContainer.isNarrow ? -1 : 148
                             Layout.fillHeight: !dashboardContainer.isNarrow
                             Layout.preferredHeight: dashboardContainer.isNarrow ? implicitHeight : -1
-                            Layout.preferredWidth: dashboardContainer.isNarrow ? -1 : 1
+                            bridge: bridge
+                            accountStore: accountStore
+                            nftStore: nftStore
+                            activeView: dashboardContainer.activeView
+                            onSelectView: viewName => {
+                                dashboardContainer.activeView = viewName;
+                                flickable.contentY = 0;
+                                if (viewName === "nfts" && nftStore && !nftStore.isLoading)
+                                    nftStore.refreshAll();
+                            }
+                            onOpenProfileModal: modalHost.openProfile()
+                        }
+
+                        BalanceView {
+                            id: balanceView
+                            visible: dashboardContainer.activeView === "wallet"
+                            Layout.fillWidth: dashboardContainer.isNarrow
+                            Layout.fillHeight: !dashboardContainer.isNarrow
+                            Layout.preferredHeight: dashboardContainer.isNarrow ? implicitHeight : -1
+                            Layout.preferredWidth: dashboardContainer.isNarrow ? -1 : Math.max(220, Math.floor((row1Grid.width - 12) / 2) - 148 - 12)
                             bridge: bridge
                             accountStore: accountStore
                             onOpenAddTokenModal: modalHost.openAddToken()
@@ -212,6 +222,7 @@ Rectangle {
 
                         TransferView {
                             id: transferView
+                            visible: dashboardContainer.activeView === "wallet"
                             Layout.fillWidth: true
                             Layout.fillHeight: !dashboardContainer.isNarrow
                             Layout.preferredHeight: dashboardContainer.isNarrow ? implicitHeight : -1
@@ -221,11 +232,24 @@ Rectangle {
                             transferCtrl: transferCtrl
                             ledgerViewRef: ledgerView
                         }
+
+                        NftOverviewCard {
+                            id: nftOverviewCard
+                            visible: dashboardContainer.activeView === "nfts"
+                            Layout.fillWidth: true
+                            Layout.fillHeight: !dashboardContainer.isNarrow
+                            Layout.preferredHeight: dashboardContainer.isNarrow ? implicitHeight : -1
+                            Layout.preferredWidth: dashboardContainer.isNarrow ? -1 : 1
+                            nftStore: nftStore
+                            accountStore: accountStore
+                            onOpenNftSetup: modalHost.openNftSetup()
+                        }
                     }
 
-                    // SECTION 2: ECOSYSTEM (MINING/TESTIMONIALS) & ACTIVITY LEDGER
+                    // ROW 2 (WALLET): ECOSYSTEM (MINING/TESTIMONIALS) & ACTIVITY LEDGER
                     GridLayout {
                         id: row2Grid
+                        visible: dashboardContainer.activeView === "wallet"
                         Layout.fillWidth: true
                         columns: dashboardContainer.isNarrow ? 1 : 2
                         columnSpacing: 12
@@ -282,18 +306,19 @@ Rectangle {
                             onTxStatusUpdated: (txHash, block, isPending, isFailed) => modalHost.updateTxStatus(txHash, block, isPending, isFailed)
                         }
                     }
-                }
 
-                // DEDICATED VIEW: NFT GALLERY
-                NftGalleryView {
-                    id: nftGalleryView
-                    width: flickable.width
-                    minPageHeight: bodyViewport.height
-                    visible: dashboardContainer.activeView === "nfts"
-                    nftStore: nftStore
-                    accountStore: accountStore
-                    onOpenNftDetail: nftItem => modalHost.inspectNft(nftItem)
-                    onOpenNftSetup: modalHost.openNftSetup()
+                    // ROW 2 (NFTs): FULL-WIDTH NFT GALLERY
+                    NftGalleryView {
+                        id: nftGalleryView
+                        visible: dashboardContainer.activeView === "nfts"
+                        Layout.fillWidth: true
+                        minPageHeight: dashboardContainer.isNarrow ? 260 : Math.max(260, bodyViewport.height - dashboardContainer.computedRow1H - 12)
+                        Layout.preferredHeight: implicitHeight
+                        nftStore: nftStore
+                        accountStore: accountStore
+                        onOpenNftDetail: nftItem => modalHost.inspectNft(nftItem)
+                        onOpenNftSetup: modalHost.openNftSetup()
+                    }
                 }
             }
 
