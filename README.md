@@ -105,8 +105,8 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
 - Demonstrates decentralized anonymous voting: citizen verification via Master Commitment, proposal-scoped nullifiers for Sybil-resistance (1 citizen = 1 vote per proposal, unlinkable across proposals), and BIP-340 Schnorr signed ballot submission via `proposeContractCall`.
 
 ### 11. Dedicated NFT Wallet, Collection Grouping & Private Credits
-- **Dedicated NFT Portfolio Workspace (`DashboardNavCard.qml`, `NftOverviewCard.qml`, `NftGalleryView.qml`, `NftStore.qml`, `LogosStorageBridge.qml`):** Accessed via the `NFTs` button in the Row-1 navigation card (displaying owned NFT counts or pending-credit badges), pairing a Row-1 `NftOverviewCard.qml` (`Owned NFTs`, `Collections`, `Pending Credits`, scope switcher, collection filter pills, pending credit claim) with a full-width Row-2 `NftGalleryView.qml` grid rendering cached artwork thumbnails via `logos-storage-module` IPC (`LogosStorageBridge.qml`) or controlled HTTP, an empty-state `+ Initialize NFT Holding` call to action, and explicit metadata/privacy status badges so disabled, blocked, oversized, or unresolvable assets are never hidden.
-- **Inspection, Transfers & Slot Setup (`NftDetailModal.qml`, `NftSetupModal.qml`, `ApprovalModal.qml`):** Inspect collection/token identifiers, parsed JSON descriptions, trait chips, and artwork previews with manual `"Refresh Media"`, initialize `nft_core` holding slots before receiving assets, propose NFT transfers to Base58/`Public/`/`Private/`/`npk:vpk`/`.lez` recipients, and label `nft_transfer` / `nft_initialize_holding` approval scopes clearly.
+- **Dedicated NFT Portfolio Workspace (`DashboardNavCard.qml`, `NftOverviewCard.qml`, `NftGalleryView.qml`, `NftStore.qml`, `LogosStorageBridge.qml`):** Accessed via the `NFTs` button in the Row-1 navigation card (displaying owned NFT counts or pending-credit badges), pairing a Row-1 `NftOverviewCard.qml` (`Owned NFTs`, `Collections`, `Pending Credits`, scope switcher, collection filter pills, pending credit claim, and `Prove Ownership`) with a full-width Row-2 `NftGalleryView.qml` grid rendering cached artwork thumbnails via `logos-storage-module` IPC (`LogosStorageBridge.qml`) or controlled HTTP, an empty-state `+ Initialize NFT Holding` call to action, and explicit metadata/privacy status badges so disabled, blocked, oversized, or unresolvable assets are never hidden.
+- **Inspection, Transfers, Slot Setup & Private Ownership Proofs (`NftDetailModal.qml`, `NftSetupModal.qml`, `NftProofModal.qml`, `ApprovalModal.qml`):** Inspect collection/token identifiers, parsed JSON descriptions, trait chips, and artwork previews with manual `"Refresh Media"`, initialize `nft_core` holding slots before receiving assets, propose NFT transfers to Base58/`Public/`/`Private/`/`npk:vpk`/`.lez` recipients, generate zero-trusted-setup `GK-MultiTag` collection membership proofs and verify proofs off-chain inside `NftProofModal.qml` (with 1-click JSON/Borsh copy and disclosure explanations), and label `nft_transfer` / `nft_initialize_holding` approval scopes clearly.
 
 ## Directory Structure
 
@@ -176,6 +176,7 @@ e-wallet-ui/
 │       ├── TxDetailModal.qml       # Detailed on-chain transaction telemetry & block inspector
 │       ├── NftDetailModal.qml      # NFT metadata inspection & transfer proposal modal
 │       ├── NftSetupModal.qml       # Holding initialization & custom NFT program tracking modal
+│       ├── NftProofModal.qml       # Zero-knowledge collection membership proof generator & off-chain verifier modal
 │       ├── AddTokenModal.qml       # Custom Logos Token Program holding registration modal
 │       ├── InfoModal.qml           # Scrollable contextual information modal
 │       └── qmldir
