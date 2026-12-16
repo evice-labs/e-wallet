@@ -242,6 +242,10 @@ ModalOverlay {
                     }
                 }
 
+                TapHandler {
+                    onTapped: flickable.forceActiveFocus()
+                }
+
                 WheelHandler {
                     id: wheelHandler
                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -1052,18 +1056,21 @@ ModalOverlay {
                             width: parent.width
                             spacing: 12
 
-                            Rectangle {
+                            RowLayout {
                                 Layout.fillWidth: true
-                                implicitHeight: disclosureText.implicitHeight + 16
-                                radius: theme.radiusSmall
-                                color: theme.bgInsetTrough
-                                border.color: theme.borderSubtle
-                                border.width: 1
+                                Layout.bottomMargin: 8
+                                spacing: 10
+
+                                Rectangle {
+                                    Layout.preferredWidth: 3
+                                    Layout.fillHeight: true
+                                    radius: 1.5
+                                    color: theme.textMuted
+                                }
 
                                 Text {
                                     id: disclosureText
-                                    anchors.fill: parent
-                                    anchors.margins: 8
+                                    Layout.fillWidth: true
                                     text: modal.nftStore ? modal.nftStore.mediaDisclosureText : ""
                                     color: theme.textSecondary
                                     font.family: theme.fontFamily
@@ -1194,35 +1201,49 @@ ModalOverlay {
                                 }
                             }
 
-                            RowLayout {
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                spacing: 8
+                                Layout.topMargin: 8
+                                spacing: 4
 
-                                TextField {
-                                    id: storageApiUrlInput
-                                    Layout.fillWidth: true
-                                    label: "LOGOS STORAGE REST ENDPOINT"
-                                    placeholder: "http://127.0.0.1:8080"
+                                Text {
+                                    text: "LOGOS STORAGE REST ENDPOINT"
+                                    color: theme.textSecondary
+                                    font.family: theme.fontMono
+                                    font.pixelSize: theme.fontSizeTiny
                                 }
 
-                                Button {
-                                    Layout.alignment: Qt.AlignBottom
-                                    text: (modal.nftStore && modal.nftStore.isSavingMediaPolicy) ? "Saving..." : "Save"
-                                    isPrimary: true
-                                    isCompact: true
-                                    enabled: !(modal.nftStore && modal.nftStore.isSavingMediaPolicy)
-                                    onClicked: {
-                                        if (!modal.nftStore)
-                                            return;
-                                        modal.mediaPolicyError = "";
-                                        modal.nftStore.updateMediaPolicy(modal.nftStore.centralizedMediaEnabled, modal.nftStore.allowCentralizedMediaForPrivate, storageApiUrlInput.text.trim(), function (res) {
-                                            if (res && res.ok) {
-                                                modal.mediaPolicyStatus = "Saved";
-                                            } else {
-                                                modal.mediaPolicyStatus = "";
-                                                modal.mediaPolicyError = (res && res.error) ? String(res.error) : "Invalid Logos Storage URL";
-                                            }
-                                        });
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    TextField {
+                                        id: storageApiUrlInput
+                                        Layout.fillWidth: true
+                                        placeholder: "http://127.0.0.1:8080"
+                                    }
+
+                                    Button {
+                                        Layout.alignment: Qt.AlignVCenter
+                                        text: (modal.nftStore && modal.nftStore.isSavingMediaPolicy) ? "Saving..." : "Save"
+                                        isPrimary: true
+                                        isCompact: true
+                                        isFlat: true
+                                        customHeight: 36
+                                        enabled: !(modal.nftStore && modal.nftStore.isSavingMediaPolicy)
+                                        onClicked: {
+                                            if (!modal.nftStore)
+                                                return;
+                                            modal.mediaPolicyError = "";
+                                            modal.nftStore.updateMediaPolicy(modal.nftStore.centralizedMediaEnabled, modal.nftStore.allowCentralizedMediaForPrivate, storageApiUrlInput.text.trim(), function (res) {
+                                                if (res && res.ok) {
+                                                    modal.mediaPolicyStatus = "Saved";
+                                                } else {
+                                                    modal.mediaPolicyStatus = "";
+                                                    modal.mediaPolicyError = (res && res.error) ? String(res.error) : "Invalid Logos Storage URL";
+                                                }
+                                            });
+                                        }
                                     }
                                 }
                             }
