@@ -18,6 +18,8 @@ ModalOverlay {
     property string errorMessage: ""
     property string statusMessage: ""
 
+    signal openNftProof(string collectionId, string programId)
+
     Theme {
         id: theme
     }
@@ -362,6 +364,18 @@ ModalOverlay {
 
             Item {
                 Layout.fillWidth: true
+            }
+
+            Button {
+                text: "Prove Ownership"
+                isCompact: true
+                visible: !!(modal.nftItem && modal.nftItem.is_owned)
+                onClicked: {
+                    var colId = modal.nftItem ? String(modal.nftItem.definition_id || "") : "";
+                    var progId = modal.nftItem ? String(modal.nftItem.nft_program_id || "") : "";
+                    modal.close();
+                    modal.openNftProof(colId, progId);
+                }
             }
 
             Button {

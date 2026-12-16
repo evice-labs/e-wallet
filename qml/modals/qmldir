@@ -11,4 +11,5 @@ RevealSeedModal 1.0 RevealSeedModal.qml
 InfoModal 1.0 InfoModal.qml
 NftDetailModal 1.0 NftDetailModal.qml
 NftSetupModal 1.0 NftSetupModal.qml
+NftProofModal 1.0 NftProofModal.qml
 ModalHost 1.0 ModalHost.qml

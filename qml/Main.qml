@@ -243,6 +243,7 @@ Rectangle {
                             nftStore: nftStore
                             accountStore: accountStore
                             onOpenNftSetup: modalHost.openNftSetup()
+                            onOpenNftProof: (colId, progId) => modalHost.openNftProof(colId, progId)
                         }
                     }
 

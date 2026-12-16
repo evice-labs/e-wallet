@@ -1,0 +1,814 @@
+import QtQuick
+import QtQuick.Layouts
+import "../theme"
+import "../controls"
+
+ModalOverlay {
+    id: modal
+
+    title: "Private Ownership Proof"
+    subtitle: "Prove collection membership privately without revealing your account or token ID"
+    dialogWidth: 590
+    dialogHeight: 620
+
+    required property var nftStore
+
+    property string activeTab: "generate" // "generate" | "verify"
+    property string errorMessage: ""
+    property string statusMessage: ""
+    property string copyStatus: ""
+    property bool showAdvanced: false
+    property var memberKeyResult: null
+    property var generatedProof: null
+    property var verifyOutcome: null
+    property bool checkLocalRevocations: true
+
+    Theme {
+        id: theme
+    }
+
+    Timer {
+        id: copyResetTimer
+        interval: 2200
+        onTriggered: modal.copyStatus = ""
+    }
+
+    TextInput {
+        id: copyHelper
+        visible: false
+    }
+
+    function copyText(val, label) {
+        var str = String(val || "");
+        if (!str)
+            return;
+        copyHelper.text = str;
+        copyHelper.selectAll();
+        copyHelper.copy();
+        modal.copyStatus = label + " copied";
+        copyResetTimer.restart();
+    }
+
+    function openForCollection(collectionId, programId) {
+        modal.activeTab = "generate";
+        modal.errorMessage = "";
+        modal.statusMessage = "";
+        modal.copyStatus = "";
+        modal.memberKeyResult = null;
+        modal.verifyOutcome = null;
+        if (collectionId && String(collectionId).trim().length > 0) {
+            collectionInput.text = String(collectionId).trim();
+        } else if (modal.nftStore && Array.isArray(modal.nftStore.collections) && modal.nftStore.collections.length > 0) {
+            collectionInput.text = String(modal.nftStore.collections[0].definition_id || "");
+        } else {
+            collectionInput.text = "";
+        }
+        programInput.text = programId ? String(programId).trim() : "";
+        if (!contextInput.text.trim()) {
+            contextInput.text = "community-gate-v1";
+        }
+        if (!validityInput.text.trim()) {
+            validityInput.text = "1200";
+        }
+        proofScroll.contentY = 0;
+        open();
+    }
+
+    function inspectMemberKey() {
+        if (!modal.nftStore)
+            return;
+        var col = collectionInput.text.trim();
+        if (!col) {
+            modal.errorMessage = "Select or enter a Collection Definition ID first.";
+            return;
+        }
+        modal.errorMessage = "";
+        modal.statusMessage = "Deriving blinded membership key...";
+        modal.nftStore.getMembershipPublicKey(col, programInput.text.trim(), function (res) {
+            modal.statusMessage = "";
+            if (res && res.ok) {
+                modal.memberKeyResult = res;
+            } else {
+                modal.memberKeyResult = null;
+                modal.errorMessage = (res && res.error) ? String(res.error) : "Failed to derive member key";
+            }
+        });
+    }
+
+    function runGenerateProof() {
+        if (!modal.nftStore)
+            return;
+        var col = collectionInput.text.trim();
+        var ctx = contextInput.text.trim();
+        var win = parseInt(validityInput.text.trim() || "1200", 10);
+        if (!col) {
+            modal.errorMessage = "Collection Definition ID is required.";
+            return;
+        }
+        if (!ctx) {
+            modal.errorMessage = "Gating context label or 64-char hex is required.";
+            return;
+        }
+        if (isNaN(win) || win <= 0 || win > 7200) {
+            modal.errorMessage = "Validity window must be between 1 and 7200 blocks.";
+            return;
+        }
+
+        var opts = {};
+        if (programInput.text.trim().length > 0)
+            opts.nft_program_id = programInput.text.trim();
+        if (gateAccountInput.text.trim().length > 0)
+            opts.gate_account_id = gateAccountInput.text.trim();
+        if (gateProgramInput.text.trim().length > 0)
+            opts.gate_program_id = gateProgramInput.text.trim();
+        if (anchorBlockInput.text.trim().length > 0) {
+            var ab = parseInt(anchorBlockInput.text.trim(), 10);
+            if (isNaN(ab) || ab < 0) {
+                modal.errorMessage = "Anchor block height must be a non-negative integer.";
+                return;
+            }
+            opts.anchor_block_id = ab;
+        }
+
+        modal.errorMessage = "";
+        modal.statusMessage = "Generating GK-MultiTag zero-knowledge membership proof...";
+        modal.nftStore.generateMembershipProof(col, ctx, win, opts, function (res) {
+            modal.statusMessage = "";
+            if (res && res.ok) {
+                modal.generatedProof = res;
+                modal.memberKeyResult = {
+                    nft_program_id: res.nft_program_id,
+                    collection_id: res.collection_id,
+                    member_public_key_hex: (res.ring_keys_hex && res.ring_keys_hex.length > 0) ? res.ring_keys_hex[0] : "",
+                    current_epoch: Number(res.epoch || 0) + 1
+                };
+            } else {
+                var codePrefix = (res && res.code) ? ("[" + res.code + "] ") : "";
+                modal.errorMessage = codePrefix + ((res && res.error) ? String(res.error) : "Proof generation failed");
+            }
+        });
+    }
+
+    function sendToVerifyTab() {
+        if (!modal.generatedProof)
+            return;
+        verifyPayloadEdit.text = modal.generatedProof.bundle_json ? String(modal.generatedProof.bundle_json) : String(modal.generatedProof.proof_borsh_hex || "");
+        verifyCollectionInput.text = String(modal.generatedProof.collection_id || "");
+        verifyContextInput.text = modal.generatedProof.context_label ? String(modal.generatedProof.context_label) : String(modal.generatedProof.context_id_hex || "");
+        verifyCurrentBlockInput.text = String(modal.generatedProof.anchor_block_id || "");
+        verifyGateAccountInput.text = gateAccountInput.text.trim();
+        verifyGateProgramInput.text = gateProgramInput.text.trim();
+        modal.verifyOutcome = null;
+        modal.errorMessage = "";
+        modal.activeTab = "verify";
+        proofScroll.contentY = 0;
+    }
+
+    function runVerifyProof() {
+        if (!modal.nftStore)
+            return;
+        var payload = verifyPayloadEdit.text.trim();
+        var col = verifyCollectionInput.text.trim();
+        var ctx = verifyContextInput.text.trim();
+        if (!payload) {
+            modal.errorMessage = "Paste a proof JSON bundle or Borsh hex string to verify.";
+            return;
+        }
+        if (!col) {
+            modal.errorMessage = "Expected Collection Definition ID is required.";
+            return;
+        }
+        if (!ctx) {
+            modal.errorMessage = "Expected Gating Context is required.";
+            return;
+        }
+
+        var opts = {
+            include_local_revocations: modal.checkLocalRevocations
+        };
+        if (verifyCurrentBlockInput.text.trim().length > 0) {
+            var cb = parseInt(verifyCurrentBlockInput.text.trim(), 10);
+            if (isNaN(cb) || cb < 0) {
+                modal.errorMessage = "Current block must be a non-negative integer.";
+                return;
+            }
+            opts.current_block = cb;
+        }
+        if (verifyGateAccountInput.text.trim().length > 0)
+            opts.gate_account_id = verifyGateAccountInput.text.trim();
+        if (verifyGateProgramInput.text.trim().length > 0)
+            opts.gate_program_id = verifyGateProgramInput.text.trim();
+
+        modal.errorMessage = "";
+        modal.statusMessage = "Running deterministic GK-MultiTag verification...";
+        modal.nftStore.verifyMembershipProof(payload, col, ctx, opts, function (res) {
+            modal.statusMessage = "";
+            if (res && res.ok) {
+                modal.verifyOutcome = res;
+            } else {
+                modal.verifyOutcome = null;
+                modal.errorMessage = (res && res.error) ? String(res.error) : "Verification call failed";
+            }
+        });
+    }
+
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 10
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+
+            SegmentedBar {
+                TabButton {
+                    text: "Generate Proof"
+                    isActive: modal.activeTab === "generate"
+                    onClicked: {
+                        modal.activeTab = "generate";
+                        modal.errorMessage = "";
+                    }
+                }
+
+                TabButton {
+                    text: "Verify Off-Chain"
+                    isActive: modal.activeTab === "verify"
+                    onClicked: {
+                        modal.activeTab = "verify";
+                        modal.errorMessage = "";
+                    }
+                }
+            }
+
+            Item {
+                Layout.fillWidth: true
+            }
+
+            Text {
+                visible: modal.copyStatus.length > 0
+                text: modal.copyStatus
+                color: theme.statusSuccess
+                font.family: theme.fontMono
+                font.pixelSize: theme.fontSizeTiny
+                font.weight: Font.DemiBold
+            }
+        }
+
+        Flickable {
+            id: proofScroll
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            contentWidth: width
+            contentHeight: proofCol.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            TapHandler {
+                onTapped: modal.forceActiveFocus()
+            }
+
+            ColumnLayout {
+                id: proofCol
+                width: proofScroll.width
+                spacing: 10
+
+                // Privacy Guarantee Blockquote
+                RowLayout {
+                    visible: modal.activeTab === "generate"
+                    Layout.fillWidth: true
+                    spacing: 10
+
+                    Rectangle {
+                        Layout.preferredWidth: 3
+                        Layout.fillHeight: true
+                        radius: 2
+                        color: theme.borderActive
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Zero Trusted Setup (GK-MultiTag): Proves you hold at least one NFT in the collection for this specific gating context within a bounded block window. Hides your wallet address, holding account, balances, and exact token."
+                        color: theme.textSecondary
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontSizeTiny
+                        wrapMode: Text.WordWrap
+                    }
+                }
+
+                // Owned Collection Pills
+                Flow {
+                    visible: modal.activeTab === "generate" && modal.nftStore && Array.isArray(modal.nftStore.collections) && modal.nftStore.collections.length > 0
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    Repeater {
+                        model: modal.nftStore ? modal.nftStore.collections : []
+                        delegate: Rectangle {
+                            readonly property bool isChosen: collectionInput.text.trim() === String(modelData.definition_id || "")
+                            implicitHeight: 26
+                            implicitWidth: colChipText.implicitWidth + 16
+                            radius: theme.radiusSmall
+                            color: isChosen ? theme.borderActive : theme.bgSurface
+
+                            Text {
+                                id: colChipText
+                                anchors.centerIn: parent
+                                text: modelData.name + " (" + modelData.owned_count + ")"
+                                color: theme.textPrimary
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fontSizeTiny
+                                font.weight: isChosen ? Font.Bold : Font.Medium
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    collectionInput.text = String(modelData.definition_id || "");
+                                    programInput.text = String(modelData.nft_program_id || "");
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // TAB 1: GENERATE PROOF
+                ColumnLayout {
+                    visible: modal.activeTab === "generate"
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    TextField {
+                        id: collectionInput
+                        Layout.fillWidth: true
+                        label: "COLLECTION DEFINITION ID"
+                        placeholder: "Collection definition AccountId (Base58)"
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        TextField {
+                            id: contextInput
+                            Layout.fillWidth: true
+                            label: "GATING CONTEXT (LABEL OR 32-BYTE HEX)"
+                            placeholder: "e.g. governance-vote-2026"
+                        }
+
+                        TextField {
+                            id: validityInput
+                            Layout.preferredWidth: 155
+                            label: "VALIDITY (BLOCKS)"
+                            placeholder: "1200 (max 7200)"
+                            onAccepted: modal.runGenerateProof()
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Button {
+                            text: modal.showAdvanced ? "Hide Gate Options" : "Gate & Program Options"
+                            isCompact: true
+                            onClicked: modal.showAdvanced = !modal.showAdvanced
+                        }
+
+                        Button {
+                            text: "Derive Member Key"
+                            isCompact: true
+                            onClicked: modal.inspectMemberKey()
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                        }
+
+                        Button {
+                            text: (modal.nftStore && modal.nftStore.isGeneratingProof) ? "Proving..." : "Generate Proof"
+                            isPrimary: true
+                            enabled: !(modal.nftStore && modal.nftStore.isGeneratingProof)
+                            onClicked: modal.runGenerateProof()
+                        }
+                    }
+
+                    // Advanced Anchor & Gate Inputs
+                    Rectangle {
+                        visible: modal.showAdvanced
+                        Layout.fillWidth: true
+                        implicitHeight: advCol.implicitHeight + 16
+                        radius: theme.radiusSmall
+                        color: theme.bgSurface
+
+                        ColumnLayout {
+                            id: advCol
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 8
+
+                            TextField {
+                                id: programInput
+                                Layout.fillWidth: true
+                                label: "NFT PROGRAM ID (OPTIONAL)"
+                                placeholder: "Default canonical LEZ NFT program"
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+
+                                TextField {
+                                    id: gateAccountInput
+                                    Layout.fillWidth: true
+                                    label: "GATE ACCOUNT ID (OPTIONAL)"
+                                    placeholder: "On-chain nft-gate-verifier actor"
+                                }
+
+                                TextField {
+                                    id: gateProgramInput
+                                    Layout.fillWidth: true
+                                    label: "GATE PROGRAM ID (OPTIONAL)"
+                                    placeholder: "Gate program AccountId"
+                                }
+                            }
+
+                            TextField {
+                                id: anchorBlockInput
+                                Layout.fillWidth: true
+                                label: "ANCHOR BLOCK OVERRIDE (OPTIONAL / OFFLINE TEST)"
+                                placeholder: "Leave empty to anchor at live sequencer tip"
+                            }
+                        }
+                    }
+
+                    // Derived Blinded Member Public Key Box
+                    Rectangle {
+                        visible: modal.memberKeyResult !== null
+                        Layout.fillWidth: true
+                        implicitHeight: mkCol.implicitHeight + 16
+                        radius: theme.radiusSmall
+                        color: theme.bgInsetTrough
+
+                        ColumnLayout {
+                            id: mkCol
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 4
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "BLINDED MEMBER PUBLIC KEY (SAFE TO REGISTER IN RING) • EPOCH " + (modal.memberKeyResult ? modal.memberKeyResult.current_epoch : 0)
+                                    color: theme.accentCyan
+                                    font.family: theme.fontMono
+                                    font.pixelSize: theme.fontSizeTiny
+                                    font.weight: Font.Bold
+                                }
+
+                                Button {
+                                    text: "Copy Key"
+                                    isCompact: true
+                                    onClicked: modal.copyText(modal.memberKeyResult ? modal.memberKeyResult.member_public_key_hex : "", "Member key")
+                                }
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: modal.memberKeyResult ? String(modal.memberKeyResult.member_public_key_hex || "") : ""
+                                color: theme.textPrimary
+                                font.family: theme.fontMono
+                                font.pixelSize: theme.fontSizeTiny
+                                wrapMode: Text.WrapAnywhere
+                            }
+                        }
+                    }
+
+                    // Generated Proof Output Inspector
+                    Rectangle {
+                        visible: modal.generatedProof !== null
+                        Layout.fillWidth: true
+                        implicitHeight: outCol.implicitHeight + 20
+                        radius: theme.radiusSmall
+                        color: theme.bgSurface
+                        border.width: 1
+                        border.color: theme.statusSuccess
+
+                        ColumnLayout {
+                            id: outCol
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 6
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+
+                                Text {
+                                    text: "ZK PROOF READY"
+                                    color: theme.statusSuccess
+                                    font.family: theme.fontMono
+                                    font.pixelSize: theme.fontSizeTiny
+                                    font.weight: Font.Bold
+                                }
+
+                                Item {
+                                    Layout.fillWidth: true
+                                }
+
+                                Text {
+                                    text: modal.generatedProof ? (Number(modal.generatedProof.proof_size_bytes || 0) + " B  •  " + Number(modal.generatedProof.proving_time_ms || 0).toFixed(2) + " ms") : ""
+                                    color: theme.textSecondary
+                                    font.family: theme.fontMono
+                                    font.pixelSize: theme.fontSizeTiny
+                                }
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: modal.generatedProof ? ("Epoch: #" + modal.generatedProof.epoch + "  •  Ring: " + modal.generatedProof.ring_size + " member(s)  •  Window: " + modal.generatedProof.anchor_block_id + ".." + modal.generatedProof.expires_at_block) : ""
+                                color: theme.textPrimary
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fontSizeSmall
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: modal.generatedProof ? ("Context Nullifier: " + modal.generatedProof.context_nullifier_hex) : ""
+                                color: theme.textSecondary
+                                font.family: theme.fontMono
+                                font.pixelSize: theme.fontSizeTiny
+                                elide: Text.ElideMiddle
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: modal.generatedProof ? ("Epoch Tag: " + modal.generatedProof.current_epoch_tag_hex + "  •  Prior Revocations Bundled: " + ((modal.generatedProof.prior_revocation_tags_hex && modal.generatedProof.prior_revocation_tags_hex.length) ? modal.generatedProof.prior_revocation_tags_hex.length : 0)) : ""
+                                color: theme.textSecondary
+                                font.family: theme.fontMono
+                                font.pixelSize: theme.fontSizeTiny
+                                elide: Text.ElideMiddle
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Privacy verified: No wallet address, holding account ID, or token ID is included."
+                                color: theme.textMuted
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fontSizeTiny
+                                wrapMode: Text.WordWrap
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+
+                                Button {
+                                    text: "Copy Proof JSON"
+                                    isCompact: true
+                                    onClicked: modal.copyText(modal.generatedProof ? modal.generatedProof.bundle_json : "", "Proof JSON")
+                                }
+
+                                Button {
+                                    text: "Copy Borsh Hex"
+                                    isCompact: true
+                                    onClicked: modal.copyText(modal.generatedProof ? modal.generatedProof.proof_borsh_hex : "", "Borsh proof")
+                                }
+
+                                Item {
+                                    Layout.fillWidth: true
+                                }
+
+                                Button {
+                                    text: "Verify Off-Chain →"
+                                    isPrimary: true
+                                    isCompact: true
+                                    onClicked: modal.sendToVerifyTab()
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // TAB 2: VERIFY OFF-CHAIN
+                ColumnLayout {
+                    visible: modal.activeTab === "verify"
+                    Layout.fillWidth: true
+                    spacing: 8
+
+                    Text {
+                        text: "PROOF PAYLOAD (JSON BUNDLE OR BORSH HEX)"
+                        color: theme.textSecondary
+                        font.family: theme.fontMono
+                        font.pixelSize: theme.fontSizeTiny
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 96
+                        radius: theme.radiusSmall
+                        color: theme.bgInsetTrough
+                        border.color: verifyPayloadEdit.activeFocus ? theme.borderActive : "transparent"
+                        border.width: verifyPayloadEdit.activeFocus ? 1.5 : 0
+                        clip: true
+
+                        Flickable {
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            contentWidth: width
+                            contentHeight: verifyPayloadEdit.implicitHeight
+                            clip: true
+
+                            TextEdit {
+                                id: verifyPayloadEdit
+                                width: parent.width
+                                color: theme.textPrimary
+                                font.family: theme.fontMono
+                                font.pixelSize: theme.fontSizeTiny
+                                wrapMode: TextEdit.WrapAnywhere
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        TextField {
+                            id: verifyCollectionInput
+                            Layout.fillWidth: true
+                            label: "EXPECTED COLLECTION ID"
+                            placeholder: "Collection Definition AccountId"
+                        }
+
+                        TextField {
+                            id: verifyContextInput
+                            Layout.fillWidth: true
+                            label: "EXPECTED GATING CONTEXT"
+                            placeholder: "Label or 32-byte hex context"
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        TextField {
+                            id: verifyCurrentBlockInput
+                            Layout.preferredWidth: 150
+                            label: "CURRENT BLOCK (OPT)"
+                            placeholder: "Live tip if empty"
+                        }
+
+                        TextField {
+                            id: verifyGateAccountInput
+                            Layout.fillWidth: true
+                            label: "GATE ACCOUNT ID (OPT)"
+                            placeholder: "On-chain gate snapshot"
+                        }
+
+                        TextField {
+                            id: verifyGateProgramInput
+                            Layout.fillWidth: true
+                            label: "GATE PROGRAM ID (OPT)"
+                            placeholder: "Gate program"
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 10
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Check local wallet epoch revocations (supersedes older proofs)"
+                            color: theme.textSecondary
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fontSizeSmall
+                        }
+
+                        SegmentedBar {
+                            TabButton {
+                                text: "Yes"
+                                isActive: modal.checkLocalRevocations
+                                onClicked: modal.checkLocalRevocations = true
+                            }
+
+                            TabButton {
+                                text: "No"
+                                isActive: !modal.checkLocalRevocations
+                                onClicked: modal.checkLocalRevocations = false
+                            }
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+
+                        Item {
+                            Layout.fillWidth: true
+                        }
+
+                        Button {
+                            text: (modal.nftStore && modal.nftStore.isVerifyingProof) ? "Verifying..." : "Verify Proof Off-Chain"
+                            isPrimary: true
+                            enabled: !(modal.nftStore && modal.nftStore.isVerifyingProof)
+                            onClicked: modal.runVerifyProof()
+                        }
+                    }
+
+                    // Deterministic Outcome Banner
+                    Rectangle {
+                        visible: modal.verifyOutcome !== null
+                        Layout.fillWidth: true
+                        implicitHeight: resCol.implicitHeight + 20
+                        radius: theme.radiusSmall
+                        color: modal.verifyOutcome && modal.verifyOutcome.valid ? Qt.rgba(theme.statusSuccess.r, theme.statusSuccess.g, theme.statusSuccess.b, 0.12) : Qt.rgba(theme.statusDanger.r, theme.statusDanger.g, theme.statusDanger.b, 0.14)
+                        border.width: 1
+                        border.color: modal.verifyOutcome && modal.verifyOutcome.valid ? theme.statusSuccess : theme.statusDanger
+
+                        ColumnLayout {
+                            id: resCol
+                            anchors.fill: parent
+                            anchors.margins: 10
+                            spacing: 4
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: modal.verifyOutcome ? ((modal.verifyOutcome.valid ? "VALID" : "REJECTED") + "  •  " + modal.verifyOutcome.code) : ""
+                                color: modal.verifyOutcome && modal.verifyOutcome.valid ? theme.statusSuccess : theme.statusDanger
+                                font.family: theme.fontMono
+                                font.pixelSize: theme.fontSizeSmall
+                                font.weight: Font.Bold
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: modal.verifyOutcome ? String(modal.verifyOutcome.message || "") : ""
+                                color: theme.textPrimary
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fontSizeSmall
+                                wrapMode: Text.WordWrap
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: modal.verifyOutcome ? ("Discloses: " + String(modal.verifyOutcome.discloses || "")) : ""
+                                color: theme.textSecondary
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fontSizeTiny
+                                wrapMode: Text.WordWrap
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: modal.verifyOutcome ? ("Hides: " + String(modal.verifyOutcome.hides || "")) : ""
+                                color: theme.textMuted
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fontSizeTiny
+                                wrapMode: Text.WordWrap
+                            }
+                        }
+                    }
+                }
+
+                // Error & Status Messages
+                Text {
+                    visible: modal.errorMessage.length > 0
+                    Layout.fillWidth: true
+                    text: modal.errorMessage
+                    color: theme.statusDanger
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
+                    wrapMode: Text.WordWrap
+                }
+
+                Text {
+                    visible: modal.statusMessage.length > 0
+                    Layout.fillWidth: true
+                    text: modal.statusMessage
+                    color: theme.accentCyan
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+
+            Item {
+                Layout.fillWidth: true
+            }
+
+            Button {
+                text: "Close"
+                isCompact: true
+                onClicked: modal.close()
+            }
+        }
+    }
+}

@@ -16,6 +16,10 @@ Item {
     property bool isLoading: false
     property bool isClaiming: false
     property bool isSubmitting: false
+    property bool isGeneratingProof: false
+    property bool isVerifyingProof: false
+    property var lastGeneratedProof: null
+    property var lastVerificationOutcome: null
     property string lastError: ""
 
     // Logos Storage & Privacy-First NFT Media State
@@ -46,6 +50,10 @@ Item {
                 nftStore.selectedCollectionId = "";
                 nftStore.resolvedMediaByKey = ({});
                 nftStore._resolvingMediaKeys = ({});
+                nftStore.lastGeneratedProof = null;
+                nftStore.lastVerificationOutcome = null;
+                nftStore.isGeneratingProof = false;
+                nftStore.isVerifyingProof = false;
                 nftStore.lastError = "";
             }
         }
@@ -680,5 +688,50 @@ Item {
                 });
             });
         }, false);
+    }
+
+    function getMembershipPublicKey(collectionId, programId, callback) {
+        if (!bridge)
+            return;
+        bridge.invoke("getNftMembershipPublicKey", [String(collectionId || "").trim(), String(programId || "").trim()], function (res) {
+            if (callback)
+                callback(res);
+        });
+    }
+
+    function generateMembershipProof(collectionId, contextStr, validityBlocks, optionsObj, callback) {
+        if (!bridge || nftStore.isGeneratingProof)
+            return;
+        nftStore.isGeneratingProof = true;
+        var col = String(collectionId || "").trim();
+        var ctx = String(contextStr || "").trim();
+        var win = Number(validityBlocks || 1200);
+        var optsJson = (optionsObj && typeof optionsObj === "object") ? JSON.stringify(optionsObj) : "";
+        bridge.invoke("generateNftMembershipProof", [col, ctx, win, optsJson], function (res) {
+            nftStore.isGeneratingProof = false;
+            if (res && res.ok) {
+                nftStore.lastGeneratedProof = res;
+            }
+            if (callback)
+                callback(res);
+        });
+    }
+
+    function verifyMembershipProof(proofPayload, expectedCollectionId, expectedContext, optionsObj, callback) {
+        if (!bridge || nftStore.isVerifyingProof)
+            return;
+        nftStore.isVerifyingProof = true;
+        var payload = String(proofPayload || "").trim();
+        var col = String(expectedCollectionId || "").trim();
+        var ctx = String(expectedContext || "").trim();
+        var optsJson = (optionsObj && typeof optionsObj === "object") ? JSON.stringify(optionsObj) : "";
+        bridge.invoke("verifyNftMembershipProof", [payload, col, ctx, optsJson], function (res) {
+            nftStore.isVerifyingProof = false;
+            if (res && res.ok) {
+                nftStore.lastVerificationOutcome = res;
+            }
+            if (callback)
+                callback(res);
+        });
     }
 }

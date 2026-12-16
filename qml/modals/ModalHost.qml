@@ -39,6 +39,10 @@ Item {
         nftSetupModal.open();
     }
 
+    function openNftProof(collectionId, programId) {
+        nftProofModal.openForCollection(collectionId, programId);
+    }
+
     function inspectNft(nftItem) {
         nftDetailModal.inspect(nftItem);
     }
@@ -117,11 +121,17 @@ Item {
     NftDetailModal {
         id: nftDetailModal
         nftStore: modalHost.nftStore
+        onOpenNftProof: (colId, progId) => nftProofModal.openForCollection(colId, progId)
     }
 
     NftSetupModal {
         id: nftSetupModal
         nftStore: modalHost.nftStore
         accountStore: modalHost.accountStore
+    }
+
+    NftProofModal {
+        id: nftProofModal
+        nftStore: modalHost.nftStore
     }
 }

@@ -10,6 +10,7 @@ Card {
     required property var accountStore
 
     signal openNftSetup
+    signal openNftProof(string collectionId, string programId)
 
     title: "NFT Collections"
     subtitle: "Public & Shielded Non-Fungible Assets"
@@ -52,6 +53,12 @@ Card {
                         overviewCard.nftStore.refreshCollections();
                     }
                 }
+            }
+
+            Button {
+                text: "Prove Ownership"
+                isCompact: true
+                onClicked: overviewCard.openNftProof(overviewCard.nftStore ? overviewCard.nftStore.selectedCollectionId : "", "")
             }
 
             Button {
