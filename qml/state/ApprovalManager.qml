@@ -15,7 +15,10 @@ Item {
     property var resolvedRequestIds: ({})
     property var currentPrompt: null
     property var simulatedEffect: null
-    property string verificationStatus: "Verified" // "Verified" | "Unverified" | "Untrusted"
+    property string verificationStatus: "Verified" // "Verified" | "Community" | "Stale" | "Unverified" | "NotChecked" | "Unavailable"
+    property string verificationSource: ""
+    property string registryLabel: ""
+    property string registryIdlSummary: ""
     property bool isPromptActive: false
     property bool isSimulating: false
     property bool _isChecking: false
@@ -240,6 +243,24 @@ Item {
                 merged.summary = env.summary;
             if (env.effects && (!merged.effects || merged.effects.indexOf("Decoded(") === 0))
                 merged.effects = env.effects;
+            if (env.prompt_category)
+                merged.prompt_category = env.prompt_category;
+            if (env.collection_id)
+                merged.collection_id = env.collection_id;
+            if (env.asset_id)
+                merged.asset_id = env.asset_id;
+            if (env.holding_kind)
+                merged.holding_kind = env.holding_kind;
+            if (env.transfer_scope)
+                merged.transfer_scope = env.transfer_scope;
+            if (env.context)
+                merged.context = env.context;
+            if (Array.isArray(env.discloses) && env.discloses.length > 0 && (!Array.isArray(merged.discloses) || merged.discloses.length === 0))
+                merged.discloses = env.discloses;
+            if (Array.isArray(env.does_not_disclose) && env.does_not_disclose.length > 0 && (!Array.isArray(merged.does_not_disclose) || merged.does_not_disclose.length === 0))
+                merged.does_not_disclose = env.does_not_disclose;
+            if (env.grants_account_access !== undefined)
+                merged.grants_account_access = env.grants_account_access;
             return merged;
         };
 
@@ -258,11 +279,56 @@ Item {
 
     function _normalizeVerificationStatus(rawStatus) {
         var s = String(rawStatus || "").toLowerCase();
-        if (!s || s === "verified" || (s.indexOf("verified") !== -1 && s.indexOf("unverified") === -1))
+        if (!s)
             return "Verified";
+        if (s.indexOf("stale") !== -1)
+            return "Stale";
+        if (s.indexOf("community") !== -1)
+            return "Community";
+        if (s.indexOf("not checked") !== -1 || s.indexOf("notchecked") !== -1)
+            return "NotChecked";
+        if (s.indexOf("unavailable") !== -1)
+            return "Unavailable";
         if (s.indexOf("untrusted") !== -1)
             return "Untrusted";
+        if (s.indexOf("unverified") !== -1)
+            return "Unverified";
+        if (s.indexOf("verified") !== -1)
+            return "Verified";
         return "Unverified";
+    }
+
+    function _queryProgramRegistry(programId, requestId) {
+        var cleanProg = String(programId || "").replace(/^Public\//i, "").replace(/^Private\//i, "").trim();
+        if (!cleanProg || !requestId || typeof logos === "undefined" || typeof logos.callModuleAsync !== "function")
+            return;
+
+        try {
+            logos.callModuleAsync("program_registry", "resolve_program", [cleanProg], function (rawRes) {
+                if (manager._destroyed || !manager.currentPrompt || manager.currentPrompt.request_id !== requestId)
+                    return;
+                var parsed = manager.bridge ? manager.bridge.parseJsonResult(rawRes) : null;
+                if (parsed && parsed.ok) {
+                    var label = parsed.label || parsed.name || "";
+                    if (label)
+                        manager.registryLabel = String(label);
+                }
+            }, 3500);
+        } catch (e) {}
+
+        try {
+            logos.callModuleAsync("program_registry", "get_idl", [cleanProg], function (rawIdl) {
+                if (manager._destroyed || !manager.currentPrompt || manager.currentPrompt.request_id !== requestId)
+                    return;
+                var idlRes = manager.bridge ? manager.bridge.parseJsonResult(rawIdl) : null;
+                if (idlRes && idlRes.ok && idlRes.idl) {
+                    var spec = idlRes.idl;
+                    var specName = spec.name || "SPEL IDL v2";
+                    var ver = spec.version ? (" v" + spec.version) : "";
+                    manager.registryIdlSummary = specName + ver;
+                }
+            }, 3500);
+        } catch (e2) {}
     }
 
     function _cleanEffectText(rawEffect, promptObj) {
@@ -300,18 +366,38 @@ Item {
             isSimulating = false;
             var summaryText = prompt.summary || "Smart contract execution";
             var sim = (res && res.ok && res.simulation) ? res.simulation : null;
-            var rawVer = (sim && sim.verification_status) ? sim.verification_status : (prompt.verification_status || "Verified");
+            var rawBadge = (sim && sim.verification_badge) ? sim.verification_badge : (prompt.verification_badge || "");
+            var rawVer = rawBadge || ((sim && sim.verification_status) ? sim.verification_status : (prompt.verification_status || "Verified"));
             var normVer = _normalizeVerificationStatus(rawVer);
+            var verSrc = (sim && sim.verification_source) ? sim.verification_source : (prompt.verification_source || "");
             var rawStateDiff = (sim && (sim.state_diff || sim.effects)) ? (sim.state_diff || sim.effects) : (prompt.state_diff || prompt.effects || "");
+            var cat = (sim && sim.prompt_category) ? sim.prompt_category : (prompt.prompt_category || "transaction");
+            var progHash = (sim && sim.program_id) ? sim.program_id : (prompt.program_id || prompt.program || "");
 
             simulatedEffect = {
                 effect: summaryText,
-                gas_fee: _estimateGasDisplay(prompt),
+                gas_fee: (sim && sim.gas_fee) ? sim.gas_fee : _estimateGasDisplay(prompt),
                 state_diff: _cleanEffectText(rawStateDiff, prompt),
                 verification_status: normVer,
-                program_hash: prompt.program_id || prompt.program || ""
+                verification_source: verSrc,
+                program_hash: progHash,
+                prompt_category: cat,
+                collection_id: (sim && sim.collection_id) ? sim.collection_id : (prompt.collection_id || ""),
+                asset_id: (sim && sim.asset_id) ? sim.asset_id : (prompt.asset_id || ""),
+                holding_kind: (sim && sim.holding_kind) ? sim.holding_kind : (prompt.holding_kind || ""),
+                transfer_scope: (sim && sim.transfer_scope) ? sim.transfer_scope : (prompt.transfer_scope || ""),
+                context: (sim && sim.context) ? sim.context : (prompt.context || ""),
+                discloses: (sim && Array.isArray(sim.discloses)) ? sim.discloses : (prompt.discloses || []),
+                does_not_disclose: (sim && Array.isArray(sim.does_not_disclose)) ? sim.does_not_disclose : (prompt.does_not_disclose || []),
+                grants_account_access: (sim && sim.grants_account_access !== undefined) ? !!sim.grants_account_access : (prompt.grants_account_access !== undefined ? !!prompt.grants_account_access : (cat !== "proof_request"))
             };
             verificationStatus = normVer;
+            verificationSource = verSrc;
+            registryLabel = "";
+            registryIdlSummary = "";
+            if (progHash) {
+                _queryProgramRegistry(progHash, prompt.request_id);
+            }
             manager.promptReceived(currentPrompt);
         });
     }
@@ -369,6 +455,10 @@ Item {
             manager.bridge.invoke("getRequestStatus", [targetReqId], function (statusRes) {
                 if (statusRes && statusRes.ok) {
                     var st = String(statusRes.status || "");
+                    if (st === "proof_ready") {
+                        approvalTxPollTimer.stop();
+                        return;
+                    }
                     if ((st === "submitted" || st === "confirmed" || st === "completed") && statusRes.tx_hash) {
                         approvalTxPollTimer.stop();
                         manager._recordApprovedDappActivity(targetPrompt, statusRes.tx_hash);
