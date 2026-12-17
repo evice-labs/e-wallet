@@ -154,6 +154,14 @@ ModalOverlay {
         });
     }
 
+    function revokeCapability(sessionId, accountId, grantKind) {
+        if (!sessionId || !grantKind || !modal.bridge)
+            return;
+        modal.bridge.invoke("revokeSessionGrant", [sessionId, accountId || "", grantKind], function (res) {
+            refreshSessions(false);
+        });
+    }
+
     function saveRename() {
         if (!accountStore.activeAccount)
             return;
@@ -744,47 +752,164 @@ ModalOverlay {
                                 model: modal.connectedSessions || []
 
                                 delegate: Rectangle {
+                                    id: sessionCard
+                                    required property var modelData
                                     Layout.fillWidth: true
-                                    implicitHeight: Math.max(48, sessionRow.implicitHeight + 16)
+                                    implicitHeight: sessionCardCol.implicitHeight + 20
                                     radius: theme.radiusSmall
                                     color: theme.bgSurfaceSubtle
                                     border.color: "transparent"
                                     border.width: 0
 
-                                    RowLayout {
-                                        id: sessionRow
+                                    ColumnLayout {
+                                        id: sessionCardCol
                                         anchors.fill: parent
-                                        anchors.leftMargin: 10
-                                        anchors.rightMargin: 10
+                                        anchors.margins: 10
                                         spacing: 8
 
-                                        Rectangle {
-                                            width: 6
-                                            height: 6
-                                            radius: 3
-                                            color: theme.statusSuccess
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+
+                                            Rectangle {
+                                                width: 6
+                                                height: 6
+                                                radius: 3
+                                                color: theme.statusSuccess
+                                            }
+
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 1
+
+                                                RowLayout {
+                                                    spacing: 6
+                                                    Text {
+                                                        text: sessionCard.modelData.caller_identity || "External dApp"
+                                                        color: theme.textPrimary
+                                                        font.family: theme.fontFamily
+                                                        font.pixelSize: theme.fontSizeSmall
+                                                        font.weight: Font.DemiBold
+                                                    }
+                                                    Text {
+                                                        visible: !!sessionCard.modelData.proof_only
+                                                        text: "PROOF ONLY"
+                                                        color: theme.statusSuccess
+                                                        font.family: theme.fontMono
+                                                        font.pixelSize: theme.fontSizeTiny
+                                                        font.weight: Font.Bold
+                                                    }
+                                                }
+
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: "Session: " + (sessionCard.modelData.session_id ? sessionCard.modelData.session_id : "active")
+                                                    color: theme.textMuted
+                                                    font.family: theme.fontMono
+                                                    font.pixelSize: theme.fontSizeTiny
+                                                    elide: Text.ElideMiddle
+                                                }
+                                            }
+
+                                            Button {
+                                                text: "Disconnect"
+                                                isCompact: true
+                                                isDestructive: true
+                                                isFlat: true
+                                                customHeight: 24
+                                                customWidth: 78
+                                                onClicked: modal.revokeDApp(sessionCard.modelData.session_id)
+                                            }
                                         }
 
-                                        ColumnLayout {
+                                        Rectangle {
+                                            visible: Array.isArray(sessionCard.modelData.capabilities) && sessionCard.modelData.capabilities.length > 0
                                             Layout.fillWidth: true
-                                            spacing: 1
+                                            implicitHeight: 1
+                                            color: theme.borderSubtle
+                                        }
 
-                                            Text {
-                                                text: modelData.caller_identity || "External dApp"
-                                                color: theme.textPrimary
-                                                font.family: theme.fontFamily
-                                                font.pixelSize: theme.fontSizeSmall
-                                                font.weight: Font.DemiBold
-                                            }
+                                        // Legible per-capability permissions with individual Revoke buttons
+                                        Repeater {
+                                            model: Array.isArray(sessionCard.modelData.capabilities) ? sessionCard.modelData.capabilities : []
 
-                                            Text {
+                                            delegate: RowLayout {
+                                                id: capRow
+                                                required property var modelData
                                                 Layout.fillWidth: true
-                                                text: "Session: " + (modelData.session_id ? modelData.session_id : "active")
-                                                color: theme.textMuted
-                                                font.family: theme.fontMono
-                                                font.pixelSize: theme.fontSizeTiny
-                                                wrapMode: Text.WrapAnywhere
+                                                spacing: 8
+
+                                                ColumnLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 2
+
+                                                    RowLayout {
+                                                        spacing: 6
+
+                                                        Text {
+                                                            text: {
+                                                                var cat = capRow.modelData.category || "";
+                                                                if (cat === "proof")
+                                                                    return "PROOF ONLY";
+                                                                if (cat === "nft")
+                                                                    return "NFT";
+                                                                if (cat === "identity")
+                                                                    return "IDENTITY";
+                                                                return "ACCOUNT";
+                                                            }
+                                                            color: {
+                                                                var cat = capRow.modelData.category || "";
+                                                                if (cat === "proof")
+                                                                    return theme.statusSuccess;
+                                                                if (cat === "nft")
+                                                                    return theme.statusShielded;
+                                                                if (cat === "identity")
+                                                                    return theme.accentCyan;
+                                                                return theme.statusPublic;
+                                                            }
+                                                            font.family: theme.fontMono
+                                                            font.pixelSize: theme.fontSizeTiny
+                                                            font.weight: Font.Bold
+                                                        }
+
+                                                        Text {
+                                                            Layout.fillWidth: true
+                                                            text: capRow.modelData.label || capRow.modelData.kind || "Permission"
+                                                            color: theme.textPrimary
+                                                            font.family: theme.fontFamily
+                                                            font.pixelSize: theme.fontSizeTiny
+                                                            font.weight: Font.DemiBold
+                                                            elide: Text.ElideRight
+                                                        }
+                                                    }
+
+                                                    Text {
+                                                        Layout.fillWidth: true
+                                                        text: capRow.modelData.disclosure || ""
+                                                        color: theme.textMuted
+                                                        font.family: theme.fontFamily
+                                                        font.pixelSize: theme.fontSizeTiny
+                                                        wrapMode: Text.WordWrap
+                                                    }
+                                                }
+
+                                                Button {
+                                                    text: "Revoke"
+                                                    isCompact: true
+                                                    customHeight: 24
+                                                    customWidth: 64
+                                                    onClicked: modal.revokeCapability(sessionCard.modelData.session_id, capRow.modelData.account_id || "", capRow.modelData.kind)
+                                                }
                                             }
+                                        }
+
+                                        Text {
+                                            visible: !Array.isArray(sessionCard.modelData.capabilities) || sessionCard.modelData.capabilities.length === 0
+                                            Layout.fillWidth: true
+                                            text: "No capabilities granted in this session yet."
+                                            color: theme.textMuted
+                                            font.family: theme.fontFamily
+                                            font.pixelSize: theme.fontSizeTiny
                                         }
                                     }
                                 }
