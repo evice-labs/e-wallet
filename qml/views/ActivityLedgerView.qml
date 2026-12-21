@@ -499,7 +499,7 @@ Card {
         step();
     }
 
-    title: "Activity Feed & Transaction Ledger"
+    title: "Transactions"
 
     ColumnLayout {
         id: ledgerBody

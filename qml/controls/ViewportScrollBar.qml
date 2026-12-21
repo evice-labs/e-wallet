@@ -5,6 +5,9 @@ Rectangle {
     id: scrollTrack
 
     required property Flickable flickable
+    readonly property bool isScrollable: flickable.contentHeight > flickable.height + 2
+    readonly property bool isInteracting: flickable.moving || flickable.dragging || trackMouse.containsMouse || trackMouse.pressed || activityTimer.running
+    property real _lastContentY: 0
 
     anchors.right: parent.right
     anchors.top: parent.top
@@ -14,11 +17,38 @@ Rectangle {
     width: 4
     radius: 2
     color: theme.bgSurfaceSubtle
-    visible: flickable.visibleArea.heightRatio < 1.0
+    visible: isScrollable
+    opacity: (isScrollable && isInteracting) ? 1.0 : 0.0
     z: 20
+
+    Behavior on opacity {
+        NumberAnimation {
+            duration: 180
+            easing.type: Easing.OutCubic
+        }
+    }
 
     Theme {
         id: theme
+    }
+
+    Timer {
+        id: activityTimer
+        interval: 900
+        repeat: false
+    }
+
+    Connections {
+        target: scrollTrack.flickable
+        function onContentYChanged() {
+            var curY = scrollTrack.flickable.contentY;
+            if (scrollTrack.isScrollable && Math.abs(curY - scrollTrack._lastContentY) > 0.5 && curY > 0.5) {
+                activityTimer.restart();
+            } else if (scrollTrack.isScrollable && scrollTrack._lastContentY > 0.5 && curY <= 0.5) {
+                activityTimer.restart();
+            }
+            scrollTrack._lastContentY = curY;
+        }
     }
 
     Rectangle {
@@ -27,11 +57,14 @@ Rectangle {
         height: Math.max(30, scrollTrack.flickable.visibleArea.heightRatio * scrollTrack.height)
         y: scrollTrack.flickable.visibleArea.yPosition * scrollTrack.height
         radius: 2
-        color: theme.borderActive
+        color: theme.textPrimary
     }
 
     MouseArea {
+        id: trackMouse
         anchors.fill: parent
+        hoverEnabled: true
+        enabled: scrollTrack.isScrollable
         preventStealing: true
 
         function updateScroll(y) {
@@ -40,6 +73,7 @@ Rectangle {
                 return;
             var ratio = Math.max(0, Math.min(maxRatio, (y - scrollThumb.height / 2) / scrollTrack.height));
             scrollTrack.flickable.contentY = (ratio / maxRatio) * Math.max(0, scrollTrack.flickable.contentHeight - scrollTrack.flickable.height);
+            activityTimer.restart();
         }
 
         onPositionChanged: mouse => {

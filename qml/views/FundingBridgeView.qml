@@ -26,7 +26,7 @@ Card {
     }
 
     implicitHeight: Math.max(196, bridgeBody.implicitHeight + 88)
-    title: "EmPoWer Mining & L1 → LEZ Bridge"
+    title: "Mining & Bridge"
 
     Connections {
         target: bridgeCtrl

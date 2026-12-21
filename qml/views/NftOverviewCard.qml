@@ -12,7 +12,7 @@ Card {
     signal openNftSetup
     signal openNftProof(string collectionId, string programId)
 
-    title: "NFT Collections"
+    title: "Collections"
     subtitle: "Public & Shielded Non-Fungible Assets"
     implicitHeight: Math.max(295, overviewBody.implicitHeight + 88)
 

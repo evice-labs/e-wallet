@@ -15,7 +15,7 @@ Card {
     property string activeAssetTab: "native" // "native" | "tokens"
 
     z: 1
-    title: "Your Balance"
+    title: "Balance"
 
     ColumnLayout {
         id: balanceBody
