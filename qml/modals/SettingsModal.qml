@@ -1183,7 +1183,7 @@ ModalOverlay {
 
                             RowLayout {
                                 Layout.fillWidth: true
-                                Layout.bottomMargin: 8
+                                Layout.bottomMargin: 4
                                 spacing: 10
 
                                 Rectangle {
@@ -1202,6 +1202,13 @@ ModalOverlay {
                                     font.pixelSize: theme.fontSizeTiny
                                     wrapMode: Text.WordWrap
                                 }
+                            }
+
+                            // Subtle Divider
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 1
+                                color: theme.borderSubtle
                             }
 
                             RowLayout {
@@ -1261,6 +1268,13 @@ ModalOverlay {
                                         }
                                     }
                                 }
+                            }
+
+                            // Subtle Divider
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 1
+                                color: theme.borderSubtle
                             }
 
                             RowLayout {
@@ -1326,9 +1340,15 @@ ModalOverlay {
                                 }
                             }
 
+                            // Subtle Divider
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 1
+                                color: theme.borderSubtle
+                            }
+
                             ColumnLayout {
                                 Layout.fillWidth: true
-                                Layout.topMargin: 8
                                 spacing: 4
 
                                 Text {
@@ -1371,6 +1391,13 @@ ModalOverlay {
                                         }
                                     }
                                 }
+                            }
+
+                            // Subtle Divider
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 1
+                                color: theme.borderSubtle
                             }
 
                             Text {
