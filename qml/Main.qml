@@ -146,7 +146,6 @@ Rectangle {
             Flickable {
                 id: flickable
                 anchors.fill: parent
-                anchors.rightMargin: scrollTrack.visible ? 10 : 0
                 contentWidth: width
                 contentHeight: dashboardCol.implicitHeight
                 clip: true
