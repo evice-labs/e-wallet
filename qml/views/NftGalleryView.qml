@@ -14,12 +14,12 @@ Card {
 
     title: {
         if (!nftStore || !nftStore.selectedCollectionId)
-            return "NFT Holdings";
+            return "Holdings";
         for (var i = 0; i < (nftStore.collections ? nftStore.collections.length : 0); i++) {
             if (nftStore.collections[i].definition_id === nftStore.selectedCollectionId)
-                return nftStore.collections[i].name || "NFT Holdings";
+                return nftStore.collections[i].name || "Holdings";
         }
-        return "NFT Holdings";
+        return "Holdings";
     }
     subtitle: "Showing " + galleryCard.visibleItems.length + " asset(s)"
     property real minPageHeight: 260

@@ -12,7 +12,7 @@ Card {
     property var ledgerViewRef: null
 
     implicitHeight: Math.max(204, testimonialBody.implicitHeight + 88)
-    title: "Testimonial & Broadcast"
+    title: "Testimonials"
 
     Connections {
         target: testimonialCtrl

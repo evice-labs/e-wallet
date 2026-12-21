@@ -37,7 +37,7 @@ Card {
         }
     }
 
-    title: "Quick Transfer"
+    title: "Transfer"
 
     Connections {
         target: transferCtrl
