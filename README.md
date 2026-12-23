@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="qml/assets/wallez.png" alt="WALLEZ Logo" width="160" />
+  <img src="qml/assets/wallezLogo.png" alt="Wallez Logo" width="160" />
 </p>
 
 <p align="center">
@@ -90,6 +90,7 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
 - **Automatic Cross-Module Approval Discovery.** `ApprovalManager.qml` discovers pending external dApp requests via `listPendingApprovals` and cross-module approval envelopes, verifies active `pending_approval` state via `getRequestStatus`, and automatically opens `ApprovalModal.qml`.
 - **Unbundled Proof-Only & Granular Scope Prompts.** Renders dedicated layouts per request type:
   - **Private Ownership Proof Request (`ProofOnly`):** Clearly displays the green `PROOF ONLY — NO ACCOUNT ACCESS GRANTED` banner, separate `Reveals` and `Hidden` disclosure lists, collection/context/epoch parameters, and an `Approve & Generate Proof` action.
+  - **On-Chain Token-Gate Proof (`nft_gate_action`, `ProofOnly`):** Displays the green `ON-CHAIN GATE — ZERO ACCOUNT DISCLOSURE TO DAPP` banner, `Proof Only • On-Chain Gate` scope, collection/context/target gate program metadata with registry verification status, disclosure lists explaining that an internal public account pays network gas without revealing wallet accounts to the dApp, and an `Approve & Submit Proof` action.
   - **NFT Transfer Approval:** Distinguishes `SINGLE-ASSET NFT TRANSFER` vs `WARNING: COLLECTION-WIDE AUTHORITY REQUEST` alongside recipient/program metadata.
   - **Standard Token / Contract Proposals:** Displays requested permission scopes (`Propose • Contract Call`, `Propose • Native Transfer`, `Propose • Token Transfer`).
 - **Plain-Language Effect Simulation & Optional Registry Lookup.** Invokes `simulatePromptEffect` combined with `GasCalculator.qml`, `WallezKit` envelope metadata, and an optional non-blocking Basecamp `program_registry` IPC query (`resolve_program`, `get_idl`) to present decoded simulation effects, registry program names/IDL tags, and estimated gas units before user authorization.
@@ -122,7 +123,7 @@ e-wallet-ui/
 ├── qml/
 │   ├── Main.qml                    # Top-level dashboard shell (Wallet / NFTs switcher, responsive Bento grid & lifecycle views)
 │   ├── assets/
-│   │   ├── wallez.png              # Official WALLEZ 256x256 module icon
+│   │   ├── wallezLogo.png          # Official WALLEZ 256x256 module icon
 │   │   ├── sailBerth.jpg           # Bundled lockscreen split-card visual asset
 │   │   ├── sailBroad.jpg           # Bundled onboarding split-card visual asset
 │   │   └── icons/
@@ -230,12 +231,12 @@ nix build .#install-portable --impure
 cp -rL result/plugins/e_wallet_ui ~/.local/share/Logos/LogosBasecamp/plugins/
 ```
 
-When you launch `LogosBasecamp`, **WALLEZ** will automatically appear in the workspace dock with the `wallez.png` icon.
+When you launch `LogosBasecamp`, **Wallez** will automatically appear in the workspace dock with the `wallezLogo.png` icon.
 
 ## Continuous Integration & Quality Assurance
 
 Automated GitHub Actions workflows are configured in `.github/workflows/`:
-- **`ci-linux.yml`:** Validates `metadata.json` integrity, verifies `wallez.png` icon presence, enforces decoupled architecture line thresholds on `qml/Main.qml`, runs hermetic `qmlformat` styling and `qmllint` syntax/type checks via native `nix flake check`, and builds the module and portable bundles.
+- **`ci-linux.yml`:** Validates `metadata.json` integrity, verifies `wallezLogo.png` icon presence, enforces decoupled architecture line thresholds on `qml/Main.qml`, runs hermetic `qmlformat` styling and `qmllint` syntax/type checks via native `nix flake check`, and builds the module and portable bundles.
 - **`ci-macos.yml`:** Validates Nix package compilation on `macos-latest`.
 - **`testnet-smoke.yml`:** Periodic weekly workflow that tests live JSON-RPC connectivity with the LEZ testnet sequencer (`https://testnet.lez.logos.co`), checking `checkHealth`, `getLastBlockId`, and `getFeeState` before validating bundle construction.
 
