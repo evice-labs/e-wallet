@@ -6,7 +6,7 @@ import "../controls"
 ModalOverlay {
     id: modal
 
-    title: modal.isProofRequest ? "Private Ownership Proof Request" : (modal.isNftTransfer ? "NFT Transfer Approval" : "dApp Permission Request")
+    title: modal.isProofRequest ? "Private Ownership Proof Request" : (modal.isGateAction ? "On-Chain Token-Gate Proof" : (modal.isNftTransfer ? "NFT Transfer Approval" : "dApp Permission Request"))
     dialogWidth: 520
     dialogHeight: contentCol ? Math.min(620, Math.max(400, Math.round(contentCol.implicitHeight + 109))) : 480
 
@@ -31,6 +31,7 @@ ModalOverlay {
         return "transaction";
     }
     readonly property bool isProofRequest: promptCategory === "proof_request"
+    readonly property bool isGateAction: promptCategory === "nft_gate_action"
     readonly property bool isNftTransfer: promptCategory === "nft_transfer"
     readonly property string transferScope: (modal.sim && modal.sim.transfer_scope) ? String(modal.sim.transfer_scope) : ((modal.prompt && modal.prompt.transfer_scope) ? String(modal.prompt.transfer_scope) : "single_asset")
     readonly property var disclosesList: (modal.sim && Array.isArray(modal.sim.discloses) && modal.sim.discloses.length > 0) ? modal.sim.discloses : ((modal.prompt && Array.isArray(modal.prompt.discloses)) ? modal.prompt.discloses : [])
@@ -63,6 +64,8 @@ ModalOverlay {
         var rk = modal.prompt.request_kind || "contract_call";
         if (rk === "nft_membership_proof")
             return "Proof Only (No Account Access)";
+        if (rk === "nft_gate_action")
+            return "Proof Only • On-Chain Gate";
         if (rk === "native_transfer")
             return "Propose • Native Transfer";
         if (rk === "token_transfer")
@@ -180,7 +183,7 @@ ModalOverlay {
 
         // 1b. DISTINCT PROOF-ONLY BANNER OR NFT TRANSFER SCOPE BANNER
         Rectangle {
-            visible: modal.isProofRequest
+            visible: modal.isProofRequest || modal.isGateAction
             Layout.fillWidth: true
             implicitHeight: proofScopeCol.implicitHeight + 16
             radius: theme.radiusCard
@@ -195,7 +198,7 @@ ModalOverlay {
                 spacing: 4
 
                 Text {
-                    text: "PROOF ONLY — NO ACCOUNT ACCESS GRANTED"
+                    text: modal.isGateAction ? "ON-CHAIN GATE — ZERO ACCOUNT DISCLOSURE TO DAPP" : "PROOF ONLY — NO ACCOUNT ACCESS GRANTED"
                     color: theme.statusSuccess
                     font.family: theme.fontMono
                     font.pixelSize: theme.fontSizeTiny
@@ -204,7 +207,7 @@ ModalOverlay {
 
                 Text {
                     Layout.fillWidth: true
-                    text: "Approving this request generates a zero-knowledge collection proof. It does NOT let this dApp see your wallet addresses, balances, NFT list, or propose transactions."
+                    text: modal.isGateAction ? "Approving submits your zero-knowledge collection proof on-chain using an internal public fee payer. Your wallet addresses, balances, and NFTs stay hidden from this dApp." : "Approving this request generates a zero-knowledge collection proof. It does NOT let this dApp see your wallet addresses, balances, NFT list, or propose transactions."
                     color: theme.textSecondary
                     font.family: theme.fontFamily
                     font.pixelSize: theme.fontSizeTiny
@@ -263,7 +266,7 @@ ModalOverlay {
                 spacing: 8
 
                 Text {
-                    text: modal.isProofRequest ? "Collection & Context" : "Action"
+                    text: (modal.isProofRequest || modal.isGateAction) ? "Collection & Context" : "Action"
                     color: theme.textPrimary
                     font.family: theme.fontFamily
                     font.pixelSize: theme.fontSizeSmall
@@ -280,7 +283,7 @@ ModalOverlay {
                 }
 
                 ColumnLayout {
-                    visible: modal.isProofRequest || (modal.isNftTransfer && ((modal.sim && modal.sim.collection_id) || (modal.prompt && modal.prompt.collection_id)))
+                    visible: modal.isProofRequest || modal.isGateAction || (modal.isNftTransfer && ((modal.sim && modal.sim.collection_id) || (modal.prompt && modal.prompt.collection_id)))
                     Layout.fillWidth: true
                     spacing: 4
 
@@ -295,7 +298,7 @@ ModalOverlay {
                     }
 
                     Text {
-                        visible: modal.isProofRequest && ((modal.sim && modal.sim.context) || (modal.prompt && modal.prompt.context))
+                        visible: (modal.isProofRequest || modal.isGateAction) && ((modal.sim && modal.sim.context) || (modal.prompt && modal.prompt.context))
                         Layout.fillWidth: true
                         text: "Context: " + ((modal.sim && modal.sim.context) ? modal.sim.context : (modal.prompt ? modal.prompt.context : ""))
                         color: theme.accentCyan
@@ -419,7 +422,7 @@ ModalOverlay {
                     }
                     Text {
                         text: modal.scopeLabel()
-                        color: modal.isProofRequest ? theme.statusSuccess : (modal.transferScope === "collection_wide" ? theme.statusDanger : theme.statusPublic)
+                        color: (modal.isProofRequest || modal.isGateAction) ? theme.statusSuccess : (modal.transferScope === "collection_wide" ? theme.statusDanger : theme.statusPublic)
                         font.family: theme.fontMono
                         font.pixelSize: theme.fontSizeSmall
                         font.weight: Font.DemiBold
@@ -470,7 +473,7 @@ ModalOverlay {
 
         Text {
             Layout.fillWidth: true
-            text: modal.isProofRequest ? "Only approve proof requests for dApps you trust." : "Only authorize transactions from dApps you trust."
+            text: (modal.isProofRequest || modal.isGateAction) ? "Only approve proof requests for dApps you trust." : "Only authorize transactions from dApps you trust."
             color: theme.textMuted
             font.family: theme.fontFamily
             font.pixelSize: theme.fontSizeTiny
@@ -498,7 +501,7 @@ ModalOverlay {
             }
 
             Button {
-                text: modal.isProofRequest ? "Approve & Generate Proof" : (modal.isNftTransfer ? "Approve Transfer" : "Authorize & Sign")
+                text: modal.isProofRequest ? "Approve & Generate Proof" : (modal.isGateAction ? "Approve & Submit Proof" : (modal.isNftTransfer ? "Approve Transfer" : "Authorize & Sign"))
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 isPrimary: true
