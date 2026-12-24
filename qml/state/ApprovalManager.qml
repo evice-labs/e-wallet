@@ -389,7 +389,7 @@ Item {
                 context: (sim && sim.context) ? sim.context : (prompt.context || ""),
                 discloses: (sim && Array.isArray(sim.discloses)) ? sim.discloses : (prompt.discloses || []),
                 does_not_disclose: (sim && Array.isArray(sim.does_not_disclose)) ? sim.does_not_disclose : (prompt.does_not_disclose || []),
-                grants_account_access: (sim && sim.grants_account_access !== undefined) ? !!sim.grants_account_access : (prompt.grants_account_access !== undefined ? !!prompt.grants_account_access : (cat !== "proof_request"))
+                grants_account_access: (sim && sim.grants_account_access !== undefined) ? !!sim.grants_account_access : (prompt.grants_account_access !== undefined ? !!prompt.grants_account_access : (cat !== "proof_request" && cat !== "nft_gate_action"))
             };
             verificationStatus = normVer;
             verificationSource = verSrc;

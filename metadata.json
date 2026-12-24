@@ -7,7 +7,7 @@
   "category": "wallet",
   "description": "Your gateway wallet into the Logos Ecosystem.",
   "view": "qml/Main.qml",
-  "icon": "qml/assets/wallez.png",
+  "icon": "qml/assets/wallezLogo.png",
   "dependencies": ["e_wallet_core"],
   "nix": {
     "packages": {
