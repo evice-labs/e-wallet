@@ -2,6 +2,20 @@
 
 All notable changes to the Wallez UI Module are documented in this file.
 
+## [v0.5.0] - 2026-12-25
+
+### Native NFT Workspace, Media Privacy Controls, Unbundled Proof-Only Approvals & Updated Icon
+- **Dedicated NFT Workspace & Dashboard Navigation (`qml/views/`, `qml/modals/`, `qml/state/NftStore.qml` — PR #23, PR #25):**
+  - Added `NftStore` controller for Public/Private NFT holdings, collections, and pending private credits, plus NFT gallery views, detail/setup modals, and Row-1 Bento dashboard switcher (`DashboardNavCard.qml`) with decoupled modal host and responsive layout fixes.
+- **Logos Storage Media Privacy Controls (`qml/state/LogosStorageBridge.qml`, `qml/modals/SettingsModal.qml` — PR #24, PR #28):**
+  - Added `LogosStorageBridge` and **NFT Media & Privacy** settings section with section dividers and gallery artwork fallbacks preventing unsolicited centralized fetches for Private accounts.
+- **Private Membership Proof Modal & Unbundled Consent UX (`qml/modals/ApprovalModal.qml`, `qml/state/ApprovalManager.qml`, `qml/modals/SettingsModal.qml` — PR #26, PR #27, PR #29):**
+  - Added private ownership proof generator and off-chain verifier modal inside the NFT workspace.
+  - Separated consent prompts for **Private Ownership Proof Request** (`ProofOnly`), **NFT Transfer Approval** (`Single-Asset` vs `Collection-Wide`), and **On-Chain Token-Gate Proof** (`nft_gate_action`), with LEZ Program Registry verification status taxonomy and optional `program_registry` lookups.
+  - Added **Connected dApps & Permissions** panel in `SettingsModal.qml` with human-readable capability labels and individual `Revoke` controls.
+- **UI Polish, Icon Refresh & Version Bump (`qml/assets/wallezLogo.png`, `metadata.json` — PR #28, PR #29):**
+  - Shortened dashboard card titles, switched `ViewportScrollBar` to white auto-hide overlay, replaced module icon with 256×256 RGBA `wallezLogo.png`, and bumped module version in `metadata.json` to `0.5.0`.
+
 ## [v0.4.4] - 2026-12-10
 
 ### Cold-Start Restore/Unlock Fallback & Password Validation Fixes
