@@ -2,6 +2,7 @@ module modals
 RestoreWalletModal 1.0 RestoreWalletModal.qml
 CreateAccountModal 1.0 CreateAccountModal.qml
 AddTokenModal 1.0 AddTokenModal.qml
+TokenHoldingsModal 1.0 TokenHoldingsModal.qml
 SettingsModal 1.0 SettingsModal.qml
 ApprovalModal 1.0 ApprovalModal.qml
 IdentityModal 1.0 IdentityModal.qml
@@ -12,4 +13,5 @@ InfoModal 1.0 InfoModal.qml
 NftDetailModal 1.0 NftDetailModal.qml
 NftSetupModal 1.0 NftSetupModal.qml
 NftProofModal 1.0 NftProofModal.qml
+ReceiveModal 1.0 ReceiveModal.qml
 ModalHost 1.0 ModalHost.qml

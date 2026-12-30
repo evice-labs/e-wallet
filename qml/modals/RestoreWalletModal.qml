@@ -43,12 +43,14 @@ ModalOverlay {
         TextField {
             id: mnemonicInput
             Layout.fillWidth: true
+            useSurfaceFill: true
             placeholder: "Enter 12, 15, 18, 21, or 24 words separated by spaces..."
         }
 
         TextField {
             id: newPassInput
             Layout.fillWidth: true
+            useSurfaceFill: true
             placeholder: "New master password (min 8 chars)"
             echoMode: TextInput.Password
         }
@@ -56,6 +58,7 @@ ModalOverlay {
         TextField {
             id: confirmPassInput
             Layout.fillWidth: true
+            useSurfaceFill: true
             placeholder: "Confirm new master password"
             echoMode: TextInput.Password
         }
@@ -74,9 +77,14 @@ ModalOverlay {
             Layout.fillHeight: true
         }
 
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: theme.borderSubtle
+        }
+
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 4
 
             Item {
                 Layout.fillWidth: true

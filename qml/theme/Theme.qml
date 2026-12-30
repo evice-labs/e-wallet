@@ -9,7 +9,12 @@ QtObject {
     readonly property color bgSurfaceElevated: "#2F2F2F"
     readonly property color bgSurfaceSubtle: "#343434"
     readonly property color bgInsetTrough: "#141414"
+    readonly property color bgInputFrameless: "#262626"
     readonly property color bgGlassOverlay: Qt.rgba(0.09, 0.09, 0.09, 0.85)
+
+    // ── Dashboard Solid Tinted Surfaces ───────────────────────
+    readonly property color miningSurface: "#FFD60A"
+    readonly property color bridgeSurface: "#FF6B00"
 
     // ── Borders, Bevels & Lighting ────────────────────────────
     readonly property color borderSubtle: "#333333"

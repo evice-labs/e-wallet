@@ -22,10 +22,12 @@
 
 It presents a tactile, secure, and intuitive graphical interface that integrates seamlessly with the underlying [Core Module](https://github.com/evice-labs/e-wallet-core) (C++20 Universal Core Module) and the [SDK](https://github.com/evice-labs/e-wallet-sdk) (pure Rust cryptographic engine). For private NFT token-gating integration with Basecamp dApps (`WallezKit v4.0.0`), see the [Developer Integration Guide](https://github.com/evice-labs/e-wallet-sdk/blob/main/docs/nft/developer-integration-guide.md).
 
-### Core Design Philosophy: Modern Neo-Skeuomorphism
-- **Tactile Materiality.** Deep charcoal canvas (`#171717`), physical card containers (`#262626`) with dual ambient/directional drop shadows, recessed OLED/LCD display bays (`#141414`), and 1px chiseled top specular highlights.
-- **Row-1 Bento Navigation Card & Symmetrical Responsive Grid Layout.** A compact Row-1 navigation tile (`DashboardNavCard.qml`, `148px` wide) shares the height of `BalanceView` and provides 1-click switching between `Wallet` and `NFTs` workspaces with horizontal dividers (`1px`), active blue accent indicators, and a clickable profile switcher at the bottom. `DashboardNavCard` + `BalanceView` form the exact left 50% of Row 1, aligning pixel-for-pixel along the 50/50 Bento centerline with `TransferView` and Row 2 (`Mining & Bridge`, `Testimonials`, `Transactions`, `Collections`, and `Holdings`). Above `920px` inner width (`~960px` window), `Wallet` renders the 3-tile Row 1 and 2-column Row 2 with content-floored heights (`row1MinH` / `row2MinH`); below `< 920px`, `DashboardNavCard.qml` collapses into a compact horizontal bar and all Bento cards stack vertically inside a scrollable `Flickable` (`ViewportScrollBar.qml`) with an auto-hide white overlay scrollbar and zero clipping.
-- **Compact Multi-Account Profile Switcher with State Persistence.** Single-avatar profile trigger (`34x34` initial badge, active account name, and `Public` / `Shielded` status dot) embedded in `DashboardNavCard.qml` opening the multi-account drawer (`ProfileModal.qml`) so 2+ and 3+ account keystores remain cleanly accessible across both `Wallet` and `NFTs` views. The active account is persistently tracked across session locks and unlocks via `lastActiveAccountId`, ensuring the user's selected account is always preserved upon reentry.
+### Core Design Philosophy: Basecamp Neutral Dark, Outlined Sections & Vivid Accents
+- **Unified External-Title & Outlined Card Hierarchy.** Neutral Basecamp canvas (`#171717`), charcoal gray input fields (`#262626`) with focus-only blue rings, external `20px` section titles across every dashboard block, an animated rounded (`12px`) sapphire Balance hero (`BalanceView.qml` with a fixed-height 3-row frameless Token Program preview and `TokenHoldingsModal.qml`), vivid solid yellow (`#FFD60A`) and orange (`#FF6B00`) action cards for Mining & Bridge and NFT metrics, and subtle `theme.borderSubtle` outlined wrappers for `Transfer`, `Testimonials`, `Transactions`, and NFT `Holdings`.
+- **Pinned Top Dropdown Header & Responsive Grid Layout.** A frameless top header (`DashboardHeader.qml`) pairs a large left-aligned `Wallet` / `NFTs` dropdown switcher (using white `Dropdown.png` and pending NFT badges) with a minimalist right-aligned account trigger (`activeAccountName` + `Public` / `Shielded` / `Locked` status dot opening `ProfileModal.qml`). Above `880px` inner width, `Wallet` renders a balanced 2-column grid (Row 1: animated `BalanceView` | outlined `TransferView` with flat 2D `LogosGlobe.qml`, aligned at identical `216px` card height; Row 2: `FundingBridgeView` + outlined `TestimonialsView` | outlined `ActivityLedgerView` with bottom-aligned `Broadcast` and pagination); below `< 880px`, all sections stack vertically inside a scrollable `Flickable` (`ViewportScrollBar.qml`) with an auto-hide white overlay scrollbar and zero clipping.
+- **Basecamp-Aligned Frameless Modals & Two-Level Dividers.** `ModalOverlay.qml` matches the `#171717` (`theme.bgCanvas`) dashboard canvas with a `1px` `theme.borderSubtle` outline (`radius: 12`), symmetric `24px` outer padding, a flat `✕` close control, and full-width header, section, and footer dividers. Modal sections sit directly on `#171717` without nested card wraps, use `12px` left/right section insets (so internal component dividers stay scoped to component width), pair `#262626` `useSurfaceFill` inputs and `SegmentedBar` controls for contrast, and use flat non-tab buttons.
+- **Zero-Shift Feedback (`ToastBanner.qml` & Inline LNS Slot).** Action feedback across `Transfer`, `Mining & Bridge`, and `NFTs` routes through `bridge.toastRequested` into a global floating `ToastBanner.qml` (bottom-right, auto-dismiss `4s`, status dot, click-to-dismiss) instead of shifting dashboard cards. Real-time LNS/address validation in `TransferView.qml` shares the fixed-height `Route:` row.
+- **Minimalist Multi-Account Profile Switcher with State Persistence.** Clickable account header in `DashboardHeader.qml` (username dims to soft gray on hover) opening the multi-account drawer (`ProfileModal.qml`) so 2+ and 3+ account keystores remain cleanly accessible across both `Wallet` and `NFTs` views. The active account is persistently tracked across session locks and unlocks via `lastActiveAccountId`, ensuring the user's selected account is always preserved upon reentry.
 - **Vault Security & Automated Idle Auto-Lock.** Keystore encryption protected by memory-hard key derivation (Argon2id) and authenticated cipher suites (AES-256-GCM). Window-level user inactivity detection automatically engages an idle timer that purges volatile secrets and locks the wallet.
 - **Zero-Redundancy Automated Validation Architecture.** Systems and state controllers automatically resolve active identity credentials, privacy routes, cryptographic nonces, and balances, eliminating redundant user inputs and error-prone manual validations.
 
@@ -37,24 +39,23 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
 - **Session Auto-Lock.** Automatic idle timeout clearing volatile cryptographic credentials and revoking active dApp sessions from memory upon inactivity.
 
 ### 2. Multi-Account Portfolio (Public Unshielded vs Private Shielded)
-- **Account Switcher & Active Persistence.** Seamlessly toggle between transparent public accounts (`Public/...`) and shielded zero-knowledge accounts (`Private/...`) from the Row-1 navigation card with distinct visual status badges (`DashboardNavCard.qml`, `BalanceView.qml`). Active account selections are persisted across wallet lock/unlock cycles in `AccountStore.qml`.
+- **Account Switcher & Active Persistence.** Seamlessly toggle between transparent public accounts (`Public/...`) and shielded zero-knowledge accounts (`Private/...`) from the top header profile trigger (`DashboardHeader.qml`, `ProfileModal.qml`, `BalanceView.qml`) and share addresses or receive keys via `ReceiveModal.qml`. Active account selections are persisted across wallet lock/unlock cycles in `AccountStore.qml`.
 - **Unified Canonical Telemetry & Address Copy.** Clear visual presentation tailored to each account type. Displays the account's authentic balance, cryptographic privacy model (`PUBLIC ACCOUNT` vs `SHIELDED ZERO-KNOWLEDGE ACCOUNT`), and canonical address (`Public/<id>` or `Private/<id>`) with a 1-click clipboard copy affordance.
 - **Streamlined Account Creation with Privacy Context.** Create new accounts (`CreateAccountModal.qml`) with clear `Public Unshielded` vs `Private Shielded` selectors and dynamic context cards explaining transparent on-chain addresses vs zero-knowledge commitments and nullifiers.
-- **Asset Balances & Token Program Holdings.** Real-time balance queries across Native LEZ (`LEZ Native` / `Native LEZ` UI selectors), Shielded Zero-Knowledge pools, and Logos Token Program holdings. `AccountStore.qml` dynamically queries `listTokenHoldings` and `listAllTokenHoldings` from the Core Module, mapping active tokens without hardcoded mock fallbacks.
+- **Asset Balances & Token Program Holdings.** Real-time balance queries across Native LEZ (`LEZ Native` / `Native LEZ` UI selectors), Shielded Zero-Knowledge pools, and Logos Token Program holdings. `AccountStore.qml` dynamically queries `listTokenHoldings` and `listAllTokenHoldings` from the Core Module, mapping active tokens without hardcoded mock fallbacks. `BalanceView.qml` locks its card height (`216px`), shows up to 3 frameless hairline-separated token rows (with `symbol`, privacy tag, `name • holding_id`, and balance), and opens `TokenHoldingsModal.qml` via `View all (N) →` when more than 3 holdings exist.
 - **Account Deletion & Safety Safeguards.** Safely delete non-primary accounts via the danger zone in `SettingsModal.qml`. Built-in safeguards enforce a minimum of 1 active account, automatically re-route to an adjacent account, persist deletion state (`deletedAccountsJson`), and immediately redirect the user back to the dashboard.
 
 ### 3. 4-Way Asset Transfers & Instant LNS Domain Resolution
-- **Inline Route Indicator.** Positioned directly beneath the Amount & Max button row, displaying a clean white `"Route:"` label with status-colored route paths (`Public ➝ Public`, `Public ➝ Shield`, `Shield ➝ Public`, `Shield ➝ Shield`).
+- **Outlined Transfer Card, Paired Actions & 2D Globe.** `TransferView.qml` keeps its `Transfer` heading external and wraps the form plus globe in a subtle `theme.borderSubtle` outline matching `BalanceView`'s `216px` card height (`radius: 12`), featuring underline asset tabs (`Native LEZ` | `Tokens`), inline `Route:` indicator (`Public ➝ Public`, `Public ➝ Shield`, `Shield ➝ Public`, `Shield ➝ Shield`), paired circular **Send** (blue paper-plane) and **Receive** (yellow down-arrow opening `ReceiveModal.qml`) buttons beside `Amount`, and a flat 2D dot-matrix `LogosGlobe.qml` that performs a diagonal blink wave (bottom-left to top-right) on submission.
 - **Automated Privacy Route Detection.** `TransferController.qml` automatically inspects the sender's account privacy and recipient identifier (`Public/...`, `Private/...`, `.lez`, 66-char hex initial public key for `PublicForeign`, or `npk:vpk` private receive keys for `PrivateForeign`) to configure the route mode (`pub_to_pub`, `pub_to_priv`, `priv_to_pub`, `priv_to_priv`) with zero manual toggle overhead.
 - **Shielding Fee Reserve Validation.** Built-in validation checks verify that the public sender covers both the transfer amount and the LEZ shielding proof fee reserve (`~5,163,400 raw units` at base fee `8`) during `Public ➝ Private` transfers.
-- **"Your Accounts" 1-Click Quick Selector.** `TransferView.qml` automatically displays 1-click chip buttons for user's other accounts in the wallet, eliminating manual address typing or copy-pasting for intra-wallet transfers and shielding operations.
 - **Clean-Room LNS Resolver.** Resolves human-readable `.lez` names (e.g. `alice.lez`, `bob.lez`) asynchronously via debounced queries to the sequencer LNS registry, displaying real-time verification indicators.
-- **Automatic Gas & Max Spend Calculation.** Dynamically queries gas limit seeds (`getGasLimit`, default: `10,000,000 units` aligned with `wallet::DEFAULT_GAS_LIMIT`) from the Core Module and calculates spendable maximum balances using estimated dual-market fees (`GasCalculator.qml`).
+- **Automatic Gas & Fee Estimation.** Dynamically queries gas limit seeds (`getGasLimit`, default: `10,000,000 units` aligned with `wallet::DEFAULT_GAS_LIMIT`) from the Core Module using estimated dual-market fees (`GasCalculator.qml`).
 
 ### 4. Canonical Funding Path: EmPoWer PoW Mining & L1 → LEZ Bridge
 *Directly integrated with Logos Blockchain node architecture and canonical EmPoWer bridging via `e-wallet-core` & `lez-wallet-sdk`:*
 - **EmPoWer Mining Station.** Native IPC integration through `e-wallet-core` (`getPowStatus`, `startPowMining`, `stopPowMining`, `channelDeposit`, `getBridgeDepositStatus`) backed by `lez-wallet-sdk` (`PUT /pow/mining/start`, `PUT /pow/auto-claim/start`, `PUT /pow/mining/stop`, `GET /pow/status`, `POST /pow/claim`, `/wallet/transactions/transfer-funds`, `POST /channel/deposit`, `/cryptarchia/transaction/:id`, and LEZ `getAccount` receipt PDA checks) using event-driven queries plus active-mining-only 10s sync and L1 UTXO fee-reserve protection, completely compliant with Logos Basecamp's `ui_qml` zero-network sandbox (`FundingBridgeView.qml`, `FundingBridgeController.qml`).
-- **Dual-Action Segmented Controls.** Tactile segmented switch (`Start Mining` vs `Bridge Tokens`) housed in an inset trough capsule with real-time hash rate and status indicators (`POW ACTIVE • 1920 H/S`).
+- **Solid Dual-Card Mining & Bridge Console.** Two vivid solid cards without gradients or borders (`#FFD60A` for `L1 NODE & MINER STATUS` with info button and `#FF6B00` for `L1 BRIDGEABLE BALANCE`), each paired with a bottom-left dark action button (`Start Mining` / `Stop Mining` and `Bridge Tokens`).
 - **L1 → LEZ Channel Deposit Bridge.** One-click bridging terminal that deposits mined L1 notes into the user's active LEZ Public account via on-chain `ChannelDeposit` transactions while enforcing the Asymmetric Deposit Trap guardrail.
 - **Zero-Redundancy Automation.** The recipient LEZ address is automatically locked to the user's active account (`accountStore.activeAccount`) and the deposit amount is automatically resolved from the spendable L1 balance minus the L1 UTXO fee reserve.
 - **Asynchronous Settlement & Deterministic Status Taxonomy.** Bridged deposits persist `depositOpId` and `receiptAccountId` upon submission (`L1 SUBMITTED`) and reconcile monotonically through `L1 INCLUDED` (`L1 Included (Awaiting Finality)`) to `CHANNEL BRIDGE` (`L1 Finalized`) via `getBridgeDepositStatus` against the LEZ bridge deposit receipt PDA (`bridge_core::deposit_receipt_account_id`), remaining completely isolated from LEZ sequencer mempool polling (`getTransactionStatus`) and balance-diff heuristics.
@@ -109,7 +110,7 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
 - Demonstrates decentralized anonymous voting: citizen verification via Master Commitment, proposal-scoped nullifiers for Sybil-resistance (1 citizen = 1 vote per proposal, unlinkable across proposals), and BIP-340 Schnorr signed ballot submission via `proposeContractCall`.
 
 ### 11. Dedicated NFT Wallet, Collection Grouping & Private Credits
-- **Dedicated NFT Portfolio Workspace (`DashboardNavCard.qml`, `NftOverviewCard.qml`, `NftGalleryView.qml`, `NftStore.qml`, `LogosStorageBridge.qml`):** Accessed via the `NFTs` button in the Row-1 navigation card (displaying owned NFT counts or pending-credit badges), pairing a Row-1 `NftOverviewCard.qml` (`Owned NFTs`, `Collections`, `Pending Credits`, scope switcher, collection filter pills, pending credit claim, and `Prove Ownership`) with a full-width Row-2 `NftGalleryView.qml` grid rendering cached artwork thumbnails via `logos-storage-module` IPC (`LogosStorageBridge.qml`) or controlled HTTP, an empty-state `+ Initialize NFT Holding` call to action, and explicit metadata/privacy status badges so disabled, blocked, oversized, or unresolvable assets are never hidden.
+- **Dedicated NFT Portfolio Workspace (`DashboardHeader.qml`, `NftOverviewCard.qml`, `NftGalleryView.qml`, `NftStore.qml`, `LogosStorageBridge.qml`):** Accessed via the `NFTs` item in the top header dropdown (displaying owned NFT counts or pending-credit badges), presenting a `Collections` header (underline `Active Account` / `All Accounts` scope tabs, flat `Prove Ownership` and `+ Manage` buttons, and icon-only refresh), three solid accent metric cards (`Owned NFTs` yellow, `Collections` orange, `Pending Credits` charcoal gray), collection filter pills, pending credit claim, and an outlined `Holdings` gallery grid (`theme.borderSubtle`, `radius: 12`) with a centered empty state (flat `+ Initialize NFT Holding`) and cached artwork thumbnails via `logos-storage-module` IPC (`LogosStorageBridge.qml`) or controlled HTTP with explicit metadata/privacy status badges.
 - **Inspection, Transfers, Slot Setup & Private Ownership Proofs (`NftDetailModal.qml`, `NftSetupModal.qml`, `NftProofModal.qml`, `ApprovalModal.qml`):** Inspect collection/token identifiers, parsed JSON descriptions, trait chips, and artwork previews with manual `"Refresh Media"`, initialize `nft_core` holding slots before receiving assets, propose NFT transfers to Base58/`Public/`/`Private/`/`npk:vpk`/`.lez` recipients, generate zero-trusted-setup `GK-MultiTag` collection membership proofs and verify proofs off-chain inside `NftProofModal.qml` (with 1-click JSON/Borsh copy and disclosure explanations), and label `nft_transfer` / `nft_initialize_holding` approval scopes clearly.
 
 ## Directory Structure
@@ -127,9 +128,10 @@ e-wallet-ui/
 │   │   ├── sailBerth.jpg           # Bundled lockscreen split-card visual asset
 │   │   ├── sailBroad.jpg           # Bundled onboarding split-card visual asset
 │   │   └── icons/
+│   │       ├── Dropdown.png        # White alpha-cutout dropdown chevron icon
 │   │       └── Refresh.png         # White alpha-cutout icon for plugin sandbox compatibility
 │   ├── theme/
-│   │   ├── Theme.qml               # Design tokens (#171717 canvas, #262626 card, #141414 inset)
+│   │   ├── Theme.qml               # Design tokens (#171717 canvas, #262626 input, #FFD60A / #FF6B00 accents)
 │   │   └── qmldir
 │   ├── controls/                   # Reusable tactile components (Zero Icon)
 │   │   ├── Button.qml              # Tactile flat/primary button (Primary Blue, Charcoal, Destructive, Icons)
@@ -139,7 +141,8 @@ e-wallet-ui/
 │   │   ├── SegmentedBar.qml        # Inset capsule for tactile multi-tab selections
 │   │   ├── TabButton.qml           # Segmented tactile tab switch button
 │   │   ├── SeedPhraseGrid.qml      # Reusable numbered 2/3-column recovery phrase grid
-│   │   ├── ModalOverlay.qml        # Tactile modal dialog backdrop & card
+│   │   ├── ModalOverlay.qml        # Basecamp-aligned (#171717 + outline) modal shell with flat close & header divider
+│   │   ├── ToastBanner.qml         # Global floating toast notification overlay (bridge.toastRequested)
 │   │   ├── ViewportScrollBar.qml   # White auto-hide overlay viewport scrollbar with sub-pixel tolerance
 │   │   └── qmldir
 │   ├── state/                      # State & IPC controllers (Logic Layer)
@@ -154,11 +157,12 @@ e-wallet-ui/
 │   │   ├── GasCalculator.qml       # Deterministic zkVM gas cycles & fee calculation engine
 │   │   └── qmldir
 │   ├── views/                      # Decoupled modular Bento-Grid & workspace view components
-│   │   ├── DashboardNavCard.qml    # Row-1 Bento navigation card (Wallet / NFTs switcher, account switcher & horizontal fallback)
-│   │   ├── BalanceView.qml         # Hero balance card, LEZ Native / Token Program switcher & token holdings
-│   │   ├── NftOverviewCard.qml     # Row-1 NFT portfolio metrics, collection filter pills & pending claim controls
-│   │   ├── NftGalleryView.qml      # Full-width Row-2 NFT holdings grid, artwork previews & metadata status badges
-│   │   ├── TransferView.qml        # Quick transfer card (To, "Your Accounts" chips, Amount + Max)
+│   │   ├── DashboardHeader.qml     # Pinned frameless top header (Wallet / NFTs dropdown & profile trigger)
+│   │   ├── LogosGlobe.qml          # Flat 2D dot-matrix globe with diagonal blink animation on Send
+│   │   ├── BalanceView.qml         # Animated sapphire hero balance card (216px) & 3-row Token Program preview
+│   │   ├── NftOverviewCard.qml     # NFT collections header, yellow/orange/gray metric cards & filter pills
+│   │   ├── NftGalleryView.qml      # Outlined NFT holdings grid, centered empty state & artwork previews
+│   │   ├── TransferView.qml        # Outlined transfer card (external title, underline tabs, Send/Receive & globe)
 │   │   ├── FundingBridgeView.qml   # EmPoWer mining station & L1 → LEZ Channel Deposit terminal
 │   │   ├── TestimonialsView.qml    # On-chain testimonial broadcast card (Auto-bound author)
 │   │   ├── ActivityLedgerView.qml  # Filterable transaction ledger & real-time telemetry (7 items)
@@ -176,12 +180,14 @@ e-wallet-ui/
 │       ├── ApprovalModal.qml       # dApp permission & effect simulation consent modal
 │       ├── IdentityModal.qml       # Zero-knowledge identity commitment, nullifiers & BIP-340 Schnorr
 │       ├── ProfileModal.qml        # Account identity switcher & profile drawer modal
+│       ├── ReceiveModal.qml        # Active account address & shareable receive keys modal
 │       ├── SettingsModal.qml       # Comprehensive account config, renaming, deletion, password change & permissions
 │       ├── TxDetailModal.qml       # Detailed on-chain transaction telemetry & block inspector
 │       ├── NftDetailModal.qml      # NFT metadata inspection & transfer proposal modal
 │       ├── NftSetupModal.qml       # Holding initialization & custom NFT program tracking modal
 │       ├── NftProofModal.qml       # Zero-knowledge collection membership proof generator & off-chain verifier modal
 │       ├── AddTokenModal.qml       # Custom Logos Token Program holding registration modal
+│       ├── TokenHoldingsModal.qml  # Scrollable list of all registered fungible token holdings
 │       ├── InfoModal.qml           # Scrollable contextual information modal
 │       └── qmldir
 └── .github/workflows/              # Continuous integration pipelines

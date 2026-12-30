@@ -105,6 +105,7 @@ ModalOverlay {
             TextField {
                 id: labelInput
                 Layout.fillWidth: true
+                useSurfaceFill: true
                 placeholder: modal.isPrivate ? "e.g. Private Savings" : "e.g. Daily Operations"
                 text: {
                     var count = (accountStore && accountStore.accounts) ? accountStore.accounts.length + 1 : 1;
@@ -128,7 +129,6 @@ ModalOverlay {
             Layout.fillHeight: true
         }
 
-        // Subtle Divider Line before Footer
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 1

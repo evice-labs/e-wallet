@@ -9,7 +9,7 @@ ModalOverlay {
     title: "Add Token Holding"
     subtitle: "Track and Manage Fungible Token Program Assets on LEZ"
     dialogWidth: 520
-    dialogHeight: 550
+    dialogHeight: Math.ceil(addTokenCol.implicitHeight + modal.chromeHeight)
 
     required property var accountStore
 
@@ -80,171 +80,166 @@ ModalOverlay {
     }
 
     ColumnLayout {
-        anchors.fill: parent
+        id: addTokenCol
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
         spacing: 12
 
-        // CARD 1: TOKEN SPECIFICATION
-        Rectangle {
+        // SECTION 1: TOKEN SPECIFICATION
+        ColumnLayout {
             Layout.fillWidth: true
-            implicitHeight: tokenSpecCol.implicitHeight + 24
-            radius: theme.radiusSmall
-            color: theme.bgSurface
-            border.color: "transparent"
-            border.width: 0
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            spacing: 8
 
-            ColumnLayout {
-                id: tokenSpecCol
-                anchors.fill: parent
-                anchors.margins: 12
+            // Header: Title and Preset Switcher
+            RowLayout {
+                Layout.fillWidth: true
                 spacing: 8
 
-                // Header inside Card 1: Title and Preset Switcher
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Text {
-                        text: "TOKEN SPECIFICATION"
-                        color: theme.textMuted
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeTiny
-                        font.weight: Font.DemiBold
-                    }
-
-                    Item {
-                        Layout.fillWidth: true
-                    }
-
-                    SegmentedBar {
-                        TabButton {
-                            text: "TEST"
-                            isActive: modal.selectedPreset === "test"
-                            onClicked: applyPreset("test")
-                        }
-
-                        TabButton {
-                            text: "LUSD"
-                            isActive: modal.selectedPreset === "lusd"
-                            onClicked: applyPreset("lusd")
-                        }
-
-                        TabButton {
-                            text: "Custom"
-                            isActive: modal.selectedPreset === "custom"
-                            onClicked: applyPreset("custom")
-                        }
-                    }
+                Text {
+                    text: "TOKEN SPECIFICATION"
+                    color: theme.textMuted
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeTiny
+                    font.weight: Font.DemiBold
                 }
 
-                // Token Definition ID Field
-                TextField {
-                    id: definitionInput
+                Item {
                     Layout.fillWidth: true
-                    label: "TOKEN DEFINITION / MINT ID"
-                    placeholder: "Base58 or 0x-hex Token Definition ID..."
+                }
+
+                SegmentedBar {
+                    TabButton {
+                        text: "TEST"
+                        isActive: modal.selectedPreset === "test"
+                        onClicked: applyPreset("test")
+                    }
+
+                    TabButton {
+                        text: "LUSD"
+                        isActive: modal.selectedPreset === "lusd"
+                        onClicked: applyPreset("lusd")
+                    }
+
+                    TabButton {
+                        text: "Custom"
+                        isActive: modal.selectedPreset === "custom"
+                        onClicked: applyPreset("custom")
+                    }
+                }
+            }
+
+            // Token Definition ID Field
+            TextField {
+                id: definitionInput
+                Layout.fillWidth: true
+                useSurfaceFill: true
+                label: "TOKEN DEFINITION / MINT ID"
+                placeholder: "Base58 or 0x-hex Token Definition ID..."
+                onAccepted: submitAddToken()
+            }
+
+            // Row: Symbol & Token Name
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+
+                TextField {
+                    id: symbolInput
+                    Layout.preferredWidth: 130
+                    useSurfaceFill: true
+                    label: "SYMBOL"
+                    placeholder: "e.g. TEST"
                     onAccepted: submitAddToken()
                 }
 
-                // Row: Symbol & Token Name
-                RowLayout {
+                TextField {
+                    id: nameInput
                     Layout.fillWidth: true
-                    spacing: 10
-
-                    TextField {
-                        id: symbolInput
-                        Layout.preferredWidth: 130
-                        label: "SYMBOL"
-                        placeholder: "e.g. TEST"
-                        onAccepted: submitAddToken()
-                    }
-
-                    TextField {
-                        id: nameInput
-                        Layout.fillWidth: true
-                        label: "TOKEN NAME"
-                        placeholder: "e.g. Testnet Fungible Token"
-                        onAccepted: submitAddToken()
-                    }
+                    useSurfaceFill: true
+                    label: "TOKEN NAME"
+                    placeholder: "e.g. Testnet Fungible Token"
+                    onAccepted: submitAddToken()
                 }
             }
         }
 
-        // CARD 2: HOLDING ACCOUNT & PRIVACY CONFIGURATION
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: holdingSpecCol.implicitHeight + 24
-            radius: theme.radiusSmall
-            color: theme.bgSurface
-            border.color: "transparent"
-            border.width: 0
+            implicitHeight: 1
+            color: theme.borderSubtle
+        }
 
-            ColumnLayout {
-                id: holdingSpecCol
-                anchors.fill: parent
-                anchors.margins: 12
+        // SECTION 2: HOLDING ACCOUNT & PRIVACY CONFIGURATION
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            spacing: 8
+
+            // Header: Title and Privacy Switcher
+            RowLayout {
+                Layout.fillWidth: true
                 spacing: 8
 
-                // Header inside Card 2: Title and Privacy Switcher
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Text {
-                        text: "HOLDING & PRIVACY MODE"
-                        color: theme.textMuted
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeTiny
-                        font.weight: Font.DemiBold
-                    }
-
-                    Item {
-                        Layout.fillWidth: true
-                    }
-
-                    SegmentedBar {
-                        TabButton {
-                            text: "Public"
-                            isActive: !modal.isPrivate
-                            onClicked: selectPrivacyMode(false)
-                        }
-
-                        TabButton {
-                            text: "Shielded"
-                            isActive: modal.isPrivate
-                            onClicked: selectPrivacyMode(true)
-                        }
-                    }
+                Text {
+                    text: "HOLDING & PRIVACY MODE"
+                    color: theme.textMuted
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeTiny
+                    font.weight: Font.DemiBold
                 }
 
-                // Holding Account (ATA / Address) Field
-                TextField {
-                    id: holdingInput
+                Item {
                     Layout.fillWidth: true
-                    label: "HOLDING ACCOUNT (ATA / RECIPIENT)"
-                    placeholder: "Holding Account ID (defaults to active account)..."
-                    onAccepted: submitAddToken()
                 }
 
-                // Informative Context Box
-                RowLayout {
+                SegmentedBar {
+                    TabButton {
+                        text: "Public"
+                        isActive: !modal.isPrivate
+                        onClicked: selectPrivacyMode(false)
+                    }
+
+                    TabButton {
+                        text: "Shielded"
+                        isActive: modal.isPrivate
+                        onClicked: selectPrivacyMode(true)
+                    }
+                }
+            }
+
+            // Holding Account (ATA / Address) Field
+            TextField {
+                id: holdingInput
+                Layout.fillWidth: true
+                useSurfaceFill: true
+                label: "HOLDING ACCOUNT (ATA / RECIPIENT)"
+                placeholder: "Holding Account ID (defaults to active account)..."
+                onAccepted: submitAddToken()
+            }
+
+            // Informative Context Row
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Rectangle {
+                    width: 6
+                    height: 6
+                    radius: 3
+                    color: modal.isPrivate ? theme.statusShielded : theme.statusPublic
+                }
+
+                Text {
                     Layout.fillWidth: true
-                    spacing: 6
-
-                    Rectangle {
-                        width: 6
-                        height: 6
-                        radius: 3
-                        color: modal.isPrivate ? theme.statusShielded : theme.statusPublic
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: modal.isPrivate ? "Tokens will be registered under private zero-knowledge shielded state." : "Tokens will be registered under transparent public holding state."
-                        color: theme.textSecondary
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeTiny
-                        wrapMode: Text.WordWrap
-                    }
+                    text: modal.isPrivate ? "Tokens will be registered under private zero-knowledge shielded state." : "Tokens will be registered under transparent public holding state."
+                    color: theme.textSecondary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeTiny
+                    wrapMode: Text.WordWrap
                 }
             }
         }
@@ -253,6 +248,8 @@ ModalOverlay {
         Text {
             visible: modal.errorMessage.length > 0
             Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
             text: modal.errorMessage
             color: theme.statusDanger
             font.family: theme.fontFamily
@@ -260,8 +257,10 @@ ModalOverlay {
             wrapMode: Text.WordWrap
         }
 
-        Item {
-            Layout.fillHeight: true
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: theme.borderSubtle
         }
 
         // Modal Action Buttons

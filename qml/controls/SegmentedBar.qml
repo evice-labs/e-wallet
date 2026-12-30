@@ -10,7 +10,7 @@ Rectangle {
     implicitHeight: 34
     implicitWidth: tabRow.implicitWidth + 6
 
-    color: theme.bgInsetTrough
+    color: theme.bgSurface
     radius: 8
     border.color: "transparent"
     border.width: 0

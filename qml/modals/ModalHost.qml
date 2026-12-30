@@ -1,4 +1,5 @@
 import QtQuick
+import "../controls"
 
 Item {
     id: modalHost
@@ -23,8 +24,16 @@ Item {
         profileModal.open();
     }
 
+    function openReceive() {
+        receiveModal.open();
+    }
+
     function openAddToken() {
         addTokenModal.open();
+    }
+
+    function openTokenHoldings() {
+        tokenHoldingsModal.open();
     }
 
     function openRevealSeed() {
@@ -114,6 +123,12 @@ Item {
         accountStore: modalHost.accountStore
     }
 
+    TokenHoldingsModal {
+        id: tokenHoldingsModal
+        accountStore: modalHost.accountStore
+        onOpenAddTokenModal: addTokenModal.open()
+    }
+
     InfoModal {
         id: infoModal
     }
@@ -133,5 +148,20 @@ Item {
     NftProofModal {
         id: nftProofModal
         nftStore: modalHost.nftStore
+    }
+
+    ReceiveModal {
+        id: receiveModal
+        accountStore: modalHost.accountStore
+    }
+
+    ToastBanner {
+        id: toastBanner
+        bridge: modalHost.bridge
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: 28
+        anchors.bottomMargin: 24
+        z: 250
     }
 }

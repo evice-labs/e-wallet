@@ -15,6 +15,7 @@ Item {
     property int dialogWidth: 480
     property int dialogHeight: 400
     property bool dismissible: true
+    readonly property real chromeHeight: 81 + headerRow.implicitHeight
 
     signal closed
 
@@ -44,7 +45,7 @@ Item {
     Rectangle {
         id: backdrop
         anchors.fill: parent
-        color: Qt.rgba(0.02, 0.02, 0.03, 0.85)
+        color: Qt.rgba(0.0, 0.0, 0.0, 0.72)
 
         MouseArea {
             anchors.fill: parent
@@ -62,10 +63,10 @@ Item {
         width: Math.min(parent.width - 40, overlay.dialogWidth)
         height: Math.min(parent.height - 40, overlay.dialogHeight)
         anchors.centerIn: parent
-        radius: theme.radiusCard
-        color: theme.bgSurfaceElevated
-        border.color: "transparent"
-        border.width: 0
+        radius: 12
+        color: theme.bgCanvas
+        border.color: theme.borderSubtle
+        border.width: 1
         clip: true
 
         // Eat clicks inside modal dialog
@@ -81,6 +82,7 @@ Item {
 
             // Modal Header
             RowLayout {
+                id: headerRow
                 Layout.fillWidth: true
                 spacing: 12
 
@@ -106,17 +108,38 @@ Item {
                     }
                 }
 
-                Button {
+                Item {
                     Layout.alignment: Qt.AlignTop
                     visible: overlay.dismissible
-                    text: "✖"
-                    isCompact: true
-                    isPrimary: false
-                    onClicked: overlay.close()
+                    Layout.preferredWidth: 28
+                    Layout.preferredHeight: 28
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "✕"
+                        color: closeMouse.containsMouse ? theme.textSecondary : theme.textPrimary
+                        font.family: theme.fontFamily
+                        font.pixelSize: 16
+                        font.weight: Font.Medium
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: 100
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: closeMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: overlay.close()
+                    }
                 }
             }
 
-            // Divider Line
+            // Header Divider Line
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 1

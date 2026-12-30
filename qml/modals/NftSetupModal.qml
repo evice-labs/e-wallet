@@ -8,8 +8,8 @@ ModalOverlay {
 
     title: "Manage NFT Holdings"
     subtitle: "Initialize an account holding slot or track a custom LEZ v0.4 NFT program"
-    dialogWidth: 500
-    dialogHeight: setupCol ? Math.max(360, Math.round(setupCol.implicitHeight + 115)) : 410
+    dialogWidth: 520
+    dialogHeight: Math.ceil(setupCol.implicitHeight + modal.chromeHeight)
 
     required property var nftStore
     required property var accountStore
@@ -73,80 +73,139 @@ ModalOverlay {
 
     ColumnLayout {
         id: setupCol
-        width: parent.width
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
         spacing: 12
 
-        SegmentedBar {
-            TabButton {
-                text: "Initialize Holding"
-                isActive: modal.activeTab === "init"
-                onClicked: {
-                    modal.activeTab = "init";
-                    modal.errorMessage = "";
-                }
-            }
-            TabButton {
-                text: "Track NFT Program"
-                isActive: modal.activeTab === "program"
-                onClicked: {
-                    modal.activeTab = "program";
-                    modal.errorMessage = "";
-                }
-            }
-        }
-
+        // SECTION 1: HOLDING / PROGRAM SPECIFICATION
         ColumnLayout {
-            visible: modal.activeTab === "init"
             Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
             spacing: 8
 
-            Text {
+            RowLayout {
                 Layout.fillWidth: true
-                text: {
-                    var acc = modal.accountStore ? modal.accountStore.activeAccount : null;
-                    if (!acc)
-                        return "Active Account: None";
-                    return "Target Account (" + (acc.is_private ? "Shielded" : "Public") + "): " + acc.account_id;
+                spacing: 8
+
+                Text {
+                    text: modal.activeTab === "init" ? "HOLDING SPECIFICATION" : "PROGRAM TRACKING"
+                    color: theme.textMuted
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeTiny
+                    font.weight: Font.DemiBold
                 }
-                color: theme.textSecondary
-                font.family: theme.fontMono
-                font.pixelSize: theme.fontSizeTiny
-                elide: Text.ElideMiddle
+
+                Item {
+                    Layout.fillWidth: true
+                }
+
+                SegmentedBar {
+                    TabButton {
+                        text: "Initialize Holding"
+                        isActive: modal.activeTab === "init"
+                        onClicked: {
+                            modal.activeTab = "init";
+                            modal.errorMessage = "";
+                        }
+                    }
+
+                    TabButton {
+                        text: "Track NFT Program"
+                        isActive: modal.activeTab === "program"
+                        onClicked: {
+                            modal.activeTab = "program";
+                            modal.errorMessage = "";
+                        }
+                    }
+                }
             }
 
             TextField {
                 id: defInput
+                visible: modal.activeTab === "init"
                 Layout.fillWidth: true
+                useSurfaceFill: true
                 label: "COLLECTION DEFINITION ID"
                 placeholder: "Base58 NftDefinition AccountId..."
                 onAccepted: modal.submitInitHolding()
             }
 
             TextField {
-                id: programOverrideInput
-                Layout.fillWidth: true
-                label: "NFT PROGRAM ID (OPTIONAL)"
-                placeholder: "Defaults to DCRRy1brERFcJyHeUXHi84MLrwBB2gxM53kuT9Wxmw6w"
-                onAccepted: modal.submitInitHolding()
-            }
-        }
-
-        ColumnLayout {
-            visible: modal.activeTab === "program"
-            Layout.fillWidth: true
-            spacing: 8
-
-            TextField {
                 id: customProgInput
+                visible: modal.activeTab === "program"
                 Layout.fillWidth: true
+                useSurfaceFill: true
                 label: "CUSTOM LEZ v0.4 NFT PROGRAM ID"
                 placeholder: "Base58 deployed programs/nft AccountId..."
                 onAccepted: modal.submitRegisterProgram()
             }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: theme.borderSubtle
+        }
+
+        // SECTION 2: TARGET ACCOUNT & PROGRAM / TRACKED LIST
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            spacing: 8
 
             Text {
+                text: modal.activeTab === "init" ? "TARGET ACCOUNT & PROGRAM" : "TRACKED NFT PROGRAMS"
+                color: theme.textMuted
+                font.family: theme.fontMono
+                font.pixelSize: theme.fontSizeTiny
+                font.weight: Font.DemiBold
+            }
+
+            TextField {
+                id: programOverrideInput
+                visible: modal.activeTab === "init"
                 Layout.fillWidth: true
-                text: "Tracked programs: " + ((modal.nftStore && modal.nftStore.nftPrograms) ? modal.nftStore.nftPrograms.join(", ") : "-")
+                useSurfaceFill: true
+                label: "NFT PROGRAM ID (OPTIONAL)"
+                placeholder: "Defaults to DCRRy1brERFcJyHeUXHi84MLrwBB2gxM53kuT9Wxmw6w"
+                onAccepted: modal.submitInitHolding()
+            }
+
+            RowLayout {
+                visible: modal.activeTab === "init"
+                Layout.fillWidth: true
+                spacing: 6
+
+                Rectangle {
+                    readonly property var acc: modal.accountStore ? modal.accountStore.activeAccount : null
+                    width: 6
+                    height: 6
+                    radius: 3
+                    color: (acc && (acc.is_private === true || acc.privacy === "private")) ? theme.statusShielded : theme.statusPublic
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: {
+                        var acc = modal.accountStore ? modal.accountStore.activeAccount : null;
+                        if (!acc)
+                            return "Active Account: None";
+                        return "Target (" + ((acc.is_private === true || acc.privacy === "private") ? "Shielded" : "Public") + "): " + acc.account_id;
+                    }
+                    color: theme.textSecondary
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeTiny
+                    elide: Text.ElideMiddle
+                }
+            }
+
+            Text {
+                visible: modal.activeTab === "program"
+                Layout.fillWidth: true
+                text: (modal.nftStore && modal.nftStore.nftPrograms && modal.nftStore.nftPrograms.length > 0) ? modal.nftStore.nftPrograms.join(", ") : "No custom NFT programs registered."
                 color: theme.textSecondary
                 font.family: theme.fontMono
                 font.pixelSize: theme.fontSizeTiny
@@ -157,6 +216,8 @@ ModalOverlay {
         Text {
             visible: modal.errorMessage.length > 0
             Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
             text: modal.errorMessage
             color: theme.statusDanger
             font.family: theme.fontFamily
@@ -167,21 +228,23 @@ ModalOverlay {
         Text {
             visible: modal.statusMessage.length > 0
             Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
             text: modal.statusMessage
             color: theme.accentCyan
             font.family: theme.fontFamily
             font.pixelSize: theme.fontSizeSmall
         }
 
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: theme.borderSubtle
+        }
+
         RowLayout {
             Layout.fillWidth: true
             spacing: 10
-
-            Button {
-                text: "Cancel"
-                isCompact: true
-                onClicked: modal.close()
-            }
 
             Item {
                 Layout.fillWidth: true
@@ -190,6 +253,9 @@ ModalOverlay {
             Button {
                 text: modal.activeTab === "init" ? ((modal.nftStore && modal.nftStore.isSubmitting) ? "Submitting..." : "Initialize Holding") : "Save Program"
                 isPrimary: true
+                isFlat: true
+                isCompact: true
+                customHeight: 34
                 enabled: !(modal.nftStore && modal.nftStore.isSubmitting)
                 onClicked: {
                     if (modal.activeTab === "init")
