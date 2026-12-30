@@ -506,7 +506,7 @@ Item {
     ColumnLayout {
         id: ledgerBody
         anchors.fill: parent
-        spacing: 10
+        spacing: 12
 
         // Section Title
         Text {
@@ -517,353 +517,371 @@ Item {
             font.weight: Font.Bold
         }
 
-        // Underline Filter Tabs & Refresh Icon Button
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 8
-
-            RowLayout {
-                spacing: 16
-
-                Repeater {
-                    model: ["All", "Transfers", "Shields", "Testimonials", "dApps"]
-                    delegate: Item {
-                        required property string modelData
-                        readonly property bool isActive: ledgerCard.activeFilter === modelData
-                        implicitWidth: filterLbl.implicitWidth
-                        implicitHeight: 24
-
-                        Text {
-                            id: filterLbl
-                            anchors.top: parent.top
-                            text: modelData
-                            color: isActive ? theme.textPrimary : (filterMouse.containsMouse ? theme.textPrimary : theme.textMuted)
-                            font.family: theme.fontFamily
-                            font.pixelSize: theme.fontSizeSmall
-                            font.weight: isActive ? Font.Bold : Font.Medium
-                        }
-
-                        Rectangle {
-                            visible: isActive
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.bottom: parent.bottom
-                            height: 2
-                            radius: 1
-                            color: theme.borderActive
-                        }
-
-                        MouseArea {
-                            id: filterMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                ledgerCard.activeFilter = modelData;
-                                ledgerCard.currentPage = 0;
-                            }
-                        }
-                    }
-                }
-            }
-
-            Item {
-                Layout.fillWidth: true
-            }
-
-            // Refresh History Icon Button
-            Item {
-                implicitWidth: 30
-                implicitHeight: 30
-
-                Image {
-                    anchors.centerIn: parent
-                    source: "../assets/icons/Refresh.png"
-                    width: 15
-                    height: 15
-                    fillMode: Image.PreserveAspectFit
-                    mipmap: true
-                    smooth: true
-                    opacity: refreshMouse.containsMouse ? 0.45 : 1.0
-
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: 100
-                        }
-                    }
-                }
-
-                MouseArea {
-                    id: refreshMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (accountStore) {
-                            accountStore.refreshAccounts();
-                            accountStore.refreshTokens();
-                        }
-                        ledgerCard.reconcilePendingTransactions();
-                    }
-                }
-            }
-        }
-
-        // Empty State Display
-        ColumnLayout {
+        // Outlined Card Surface
+        Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.topMargin: 12
-            Layout.alignment: Qt.AlignCenter
-            visible: ledgerCard.filteredTransactions.length === 0
-            spacing: 8
+            implicitHeight: ledgerInnerCol.implicitHeight + 32
+            radius: 12
+            color: "transparent"
+            border.color: theme.borderSubtle
+            border.width: 1
 
-            Item {
-                Layout.fillHeight: true
-            }
+            ColumnLayout {
+                id: ledgerInnerCol
+                anchors.fill: parent
+                anchors.margins: 16
+                spacing: 10
 
-            Text {
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                text: "No transactions recorded yet"
-                color: theme.textSecondary
-                font.family: theme.fontFamily
-                font.pixelSize: theme.fontSizeBody
-                font.weight: Font.DemiBold
-            }
-
-            Text {
-                Layout.fillWidth: true
-                horizontalAlignment: Text.AlignHCenter
-                text: "Incoming and outgoing on-chain transfers will appear here in real-time."
-                color: theme.textMuted
-                font.family: theme.fontFamily
-                font.pixelSize: theme.fontSizeSmall
-            }
-
-            Item {
-                Layout.fillHeight: true
-            }
-        }
-
-        // Activity Items List
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.topMargin: 4
-            spacing: 0
-            visible: ledgerCard.filteredTransactions.length > 0
-
-            Repeater {
-                model: ledgerCard.windowedTransactions
-                delegate: ColumnLayout {
+                // Underline Filter Tabs & Refresh Icon Button
+                RowLayout {
                     Layout.fillWidth: true
-                    spacing: 0
+                    spacing: 8
 
-                    Rectangle {
-                        visible: index > 0
-                        Layout.fillWidth: true
-                        implicitHeight: 1
-                        color: Qt.rgba(1.0, 1.0, 1.0, 0.06)
+                    RowLayout {
+                        spacing: 16
+
+                        Repeater {
+                            model: ["All", "Transfers", "Shields", "Testimonials", "dApps"]
+                            delegate: Item {
+                                required property string modelData
+                                readonly property bool isActive: ledgerCard.activeFilter === modelData
+                                implicitWidth: filterLbl.implicitWidth
+                                implicitHeight: 24
+
+                                Text {
+                                    id: filterLbl
+                                    anchors.top: parent.top
+                                    text: modelData
+                                    color: isActive ? theme.textPrimary : (filterMouse.containsMouse ? theme.textPrimary : theme.textMuted)
+                                    font.family: theme.fontFamily
+                                    font.pixelSize: theme.fontSizeSmall
+                                    font.weight: isActive ? Font.Bold : Font.Medium
+                                }
+
+                                Rectangle {
+                                    visible: isActive
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    height: 2
+                                    radius: 1
+                                    color: theme.borderActive
+                                }
+
+                                MouseArea {
+                                    id: filterMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        ledgerCard.activeFilter = modelData;
+                                        ledgerCard.currentPage = 0;
+                                    }
+                                }
+                            }
+                        }
                     }
 
-                    Rectangle {
-                        id: rowContainer
+                    Item {
                         Layout.fillWidth: true
-                        height: 44
-                        radius: theme.radiusMedium
-                        color: rowHover.containsMouse ? Qt.rgba(1.0, 1.0, 1.0, 0.05) : "transparent"
+                    }
+
+                    // Refresh History Icon Button
+                    Item {
+                        implicitWidth: 30
+                        implicitHeight: 30
+
+                        Image {
+                            anchors.centerIn: parent
+                            source: "../assets/icons/Refresh.png"
+                            width: 15
+                            height: 15
+                            fillMode: Image.PreserveAspectFit
+                            mipmap: true
+                            smooth: true
+                            opacity: refreshMouse.containsMouse ? 0.45 : 1.0
+
+                            Behavior on opacity {
+                                NumberAnimation {
+                                    duration: 100
+                                }
+                            }
+                        }
 
                         MouseArea {
-                            id: rowHover
+                            id: refreshMouse
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
-                                var txCopy = Object.assign({}, modelData);
-                                txCopy.amount = ledgerCard.formatActivityAmount(modelData.amount);
-                                ledgerCard.openTxDetailModal(txCopy);
+                                if (accountStore) {
+                                    accountStore.refreshAccounts();
+                                    accountStore.refreshTokens();
+                                }
+                                ledgerCard.reconcilePendingTransactions();
                             }
                         }
+                    }
+                }
 
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 6
-                            anchors.rightMargin: 6
-                            spacing: 10
+                // Empty State Display
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.topMargin: 12
+                    Layout.alignment: Qt.AlignCenter
+                    visible: ledgerCard.filteredTransactions.length === 0
+                    spacing: 8
 
-                            // Left: Title, Status Typography, Relative Time
-                            ColumnLayout {
+                    Item {
+                        Layout.fillHeight: true
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        text: "No transactions recorded yet"
+                        color: theme.textSecondary
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontSizeBody
+                        font.weight: Font.DemiBold
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        text: "Incoming and outgoing on-chain transfers will appear here in real-time."
+                        color: theme.textMuted
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontSizeSmall
+                    }
+
+                    Item {
+                        Layout.fillHeight: true
+                    }
+                }
+
+                // Activity Items List
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 4
+                    spacing: 0
+                    visible: ledgerCard.filteredTransactions.length > 0
+
+                    Repeater {
+                        model: ledgerCard.windowedTransactions
+                        delegate: ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 0
+
+                            Rectangle {
+                                visible: index > 0
                                 Layout.fillWidth: true
-                                spacing: 2
+                                implicitHeight: 1
+                                color: Qt.rgba(1.0, 1.0, 1.0, 0.06)
+                            }
+
+                            Rectangle {
+                                id: rowContainer
+                                Layout.fillWidth: true
+                                height: 44
+                                radius: theme.radiusMedium
+                                color: rowHover.containsMouse ? Qt.rgba(1.0, 1.0, 1.0, 0.05) : "transparent"
+
+                                MouseArea {
+                                    id: rowHover
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        var txCopy = Object.assign({}, modelData);
+                                        txCopy.amount = ledgerCard.formatActivityAmount(modelData.amount);
+                                        ledgerCard.openTxDetailModal(txCopy);
+                                    }
+                                }
 
                                 RowLayout {
-                                    spacing: 8
-                                    Text {
-                                        text: ledgerCard.formatActivityTitle(modelData)
-                                        color: theme.textPrimary
-                                        font.family: theme.fontFamily
-                                        font.pixelSize: theme.fontSizeSmall
-                                        font.weight: Font.Bold
-                                        elide: Text.ElideRight
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 6
+                                    anchors.rightMargin: 6
+                                    spacing: 10
+
+                                    // Left: Title, Status Typography, Relative Time
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+
+                                        RowLayout {
+                                            spacing: 8
+                                            Text {
+                                                text: ledgerCard.formatActivityTitle(modelData)
+                                                color: theme.textPrimary
+                                                font.family: theme.fontFamily
+                                                font.pixelSize: theme.fontSizeSmall
+                                                font.weight: Font.Bold
+                                                elide: Text.ElideRight
+                                            }
+
+                                            Text {
+                                                text: {
+                                                    var bStr = String(modelData.block || "");
+                                                    if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || modelData.isFailed === true) {
+                                                        return "DROP FROM MEMPOOL";
+                                                    }
+                                                    if (bStr === "L1 Included (Awaiting Finality)") {
+                                                        return "L1 INCLUDED";
+                                                    }
+                                                    if (bStr === "L1 Submitted") {
+                                                        return "L1 SUBMITTED";
+                                                    }
+                                                    if (modelData.isPending === true || bStr === "Pending" || bStr === "Pending Block" || bStr === "Sequencer Pending") {
+                                                        return "PENDING";
+                                                    }
+                                                    return (modelData.status || "").toUpperCase();
+                                                }
+                                                color: {
+                                                    var bStr = String(modelData.block || "");
+                                                    if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || modelData.isFailed === true) {
+                                                        return theme.statusDanger;
+                                                    }
+                                                    if (modelData.isPending === true || bStr === "Pending" || bStr === "Pending Block" || bStr === "Sequencer Pending" || bStr === "L1 Submitted" || bStr === "L1 Included (Awaiting Finality)") {
+                                                        return theme.accentOrange;
+                                                    }
+                                                    return ledgerCard.statusColor(modelData.status);
+                                                }
+                                                font.family: theme.fontFamily
+                                                font.pixelSize: theme.fontSizeTiny
+                                                font.weight: Font.Bold
+                                            }
+                                        }
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: ledgerCard.formatRelativeTime(modelData)
+                                            color: theme.textMuted
+                                            font.family: theme.fontMono
+                                            font.pixelSize: theme.fontSizeTiny
+                                            elide: Text.ElideRight
+                                        }
                                     }
 
+                                    // Right: Formatted Amount
                                     Text {
-                                        text: {
-                                            var bStr = String(modelData.block || "");
-                                            if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || modelData.isFailed === true) {
-                                                return "DROP FROM MEMPOOL";
-                                            }
-                                            if (bStr === "L1 Included (Awaiting Finality)") {
-                                                return "L1 INCLUDED";
-                                            }
-                                            if (bStr === "L1 Submitted") {
-                                                return "L1 SUBMITTED";
-                                            }
-                                            if (modelData.isPending === true || bStr === "Pending" || bStr === "Pending Block" || bStr === "Sequencer Pending") {
-                                                return "PENDING";
-                                            }
-                                            return (modelData.status || "").toUpperCase();
-                                        }
+                                        Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
+                                        Layout.maximumWidth: 180
+                                        elide: Text.ElideRight
+                                        text: ledgerCard.formatActivityAmount(modelData.amount)
                                         color: {
                                             var bStr = String(modelData.block || "");
                                             if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || modelData.isFailed === true) {
-                                                return theme.statusDanger;
+                                                return theme.textMuted;
                                             }
-                                            if (modelData.isPending === true || bStr === "Pending" || bStr === "Pending Block" || bStr === "Sequencer Pending" || bStr === "L1 Submitted" || bStr === "L1 Included (Awaiting Finality)") {
-                                                return theme.accentOrange;
-                                            }
-                                            return ledgerCard.statusColor(modelData.status);
+                                            return modelData.isIncoming ? theme.statusSuccess : theme.textPrimary;
+                                        }
+                                        font.strikeout: {
+                                            var bStr = String(modelData.block || "");
+                                            return (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || modelData.isFailed === true);
                                         }
                                         font.family: theme.fontFamily
-                                        font.pixelSize: theme.fontSizeTiny
+                                        font.pixelSize: theme.fontSizeSmall
                                         font.weight: Font.Bold
                                     }
                                 }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: ledgerCard.formatRelativeTime(modelData)
-                                    color: theme.textMuted
-                                    font.family: theme.fontMono
-                                    font.pixelSize: theme.fontSizeTiny
-                                    elide: Text.ElideRight
-                                }
-                            }
-
-                            // Right: Formatted Amount
-                            Text {
-                                Layout.alignment: Qt.AlignRight | Qt.AlignVCenter
-                                Layout.maximumWidth: 180
-                                elide: Text.ElideRight
-                                text: ledgerCard.formatActivityAmount(modelData.amount)
-                                color: {
-                                    var bStr = String(modelData.block || "");
-                                    if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || modelData.isFailed === true) {
-                                        return theme.textMuted;
-                                    }
-                                    return modelData.isIncoming ? theme.statusSuccess : theme.textPrimary;
-                                }
-                                font.strikeout: {
-                                    var bStr = String(modelData.block || "");
-                                    return (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || modelData.isFailed === true);
-                                }
-                                font.family: theme.fontFamily
-                                font.pixelSize: theme.fontSizeSmall
-                                font.weight: Font.Bold
                             }
                         }
                     }
                 }
-            }
-        }
 
-        // FLEXIBLE EXPANDING SPACER
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-        }
-
-        // Centered Pagination Controls (< 1–1 of 1 >)
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 14
-
-            Item {
-                Layout.fillWidth: true
-            }
-
-            Rectangle {
-                implicitWidth: 26
-                implicitHeight: 26
-                radius: 13
-                opacity: ledgerCard.currentPage > 0 ? 1.0 : 0.35
-                color: prevMouse.containsMouse && ledgerCard.currentPage > 0 ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : "transparent"
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "‹"
-                    color: theme.textSecondary
-                    font.family: theme.fontFamily
-                    font.pixelSize: 18
+                // FLEXIBLE EXPANDING SPACER
+                Item {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
                 }
 
-                MouseArea {
-                    id: prevMouse
-                    anchors.fill: parent
-                    hoverEnabled: ledgerCard.currentPage > 0
-                    cursorShape: ledgerCard.currentPage > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: {
-                        if (ledgerCard.currentPage > 0)
-                            ledgerCard.currentPage--;
+                // Centered Pagination Controls (< 1–1 of 1 >)
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 14
+
+                    Item {
+                        Layout.fillWidth: true
+                    }
+
+                    Rectangle {
+                        implicitWidth: 26
+                        implicitHeight: 26
+                        radius: 13
+                        opacity: ledgerCard.currentPage > 0 ? 1.0 : 0.35
+                        color: prevMouse.containsMouse && ledgerCard.currentPage > 0 ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : "transparent"
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "‹"
+                            color: theme.textSecondary
+                            font.family: theme.fontFamily
+                            font.pixelSize: 18
+                        }
+
+                        MouseArea {
+                            id: prevMouse
+                            anchors.fill: parent
+                            hoverEnabled: ledgerCard.currentPage > 0
+                            cursorShape: ledgerCard.currentPage > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: {
+                                if (ledgerCard.currentPage > 0)
+                                    ledgerCard.currentPage--;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: {
+                            var total = ledgerCard.filteredTransactions.length;
+                            if (total === 0)
+                                return "0 items";
+                            var start = ledgerCard.currentPage * ledgerCard.pageSize + 1;
+                            var end = Math.min((ledgerCard.currentPage + 1) * ledgerCard.pageSize, total);
+                            return start + "–" + end + " of " + total;
+                        }
+                        color: theme.textMuted
+                        font.family: theme.fontMono
+                        font.pixelSize: theme.fontSizeSmall
+                    }
+
+                    Rectangle {
+                        id: nextBtn
+                        readonly property bool hasNext: (ledgerCard.currentPage + 1) < ledgerCard.totalPages
+                        implicitWidth: 26
+                        implicitHeight: 26
+                        radius: 13
+                        opacity: nextBtn.hasNext ? 1.0 : 0.35
+                        color: nextMouse.containsMouse && nextBtn.hasNext ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : "transparent"
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "›"
+                            color: theme.textSecondary
+                            font.family: theme.fontFamily
+                            font.pixelSize: 18
+                        }
+
+                        MouseArea {
+                            id: nextMouse
+                            anchors.fill: parent
+                            hoverEnabled: nextBtn.hasNext
+                            cursorShape: nextBtn.hasNext ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: {
+                                if ((ledgerCard.currentPage + 1) < ledgerCard.totalPages)
+                                    ledgerCard.currentPage++;
+                            }
+                        }
+                    }
+
+                    Item {
+                        Layout.fillWidth: true
                     }
                 }
-            }
-
-            Text {
-                text: {
-                    var total = ledgerCard.filteredTransactions.length;
-                    if (total === 0)
-                        return "0 items";
-                    var start = ledgerCard.currentPage * ledgerCard.pageSize + 1;
-                    var end = Math.min((ledgerCard.currentPage + 1) * ledgerCard.pageSize, total);
-                    return start + "–" + end + " of " + total;
-                }
-                color: theme.textMuted
-                font.family: theme.fontMono
-                font.pixelSize: theme.fontSizeSmall
-            }
-
-            Rectangle {
-                id: nextBtn
-                readonly property bool hasNext: (ledgerCard.currentPage + 1) < ledgerCard.totalPages
-                implicitWidth: 26
-                implicitHeight: 26
-                radius: 13
-                opacity: nextBtn.hasNext ? 1.0 : 0.35
-                color: nextMouse.containsMouse && nextBtn.hasNext ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : "transparent"
-
-                Text {
-                    anchors.centerIn: parent
-                    text: "›"
-                    color: theme.textSecondary
-                    font.family: theme.fontFamily
-                    font.pixelSize: 18
-                }
-
-                MouseArea {
-                    id: nextMouse
-                    anchors.fill: parent
-                    hoverEnabled: nextBtn.hasNext
-                    cursorShape: nextBtn.hasNext ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: {
-                        if ((ledgerCard.currentPage + 1) < ledgerCard.totalPages)
-                            ledgerCard.currentPage++;
-                    }
-                }
-            }
-
-            Item {
-                Layout.fillWidth: true
             }
         }
     }

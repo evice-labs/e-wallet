@@ -126,7 +126,7 @@ Rectangle {
         property string activeView: "wallet" // "wallet" | "nfts"
         readonly property int responsiveBreakpoint: 880
         readonly property bool isNarrow: width < responsiveBreakpoint
-        readonly property real row1H: Math.max(204, balanceView.implicitHeight, transferView.implicitHeight)
+        readonly property real row1H: Math.max(254, balanceView.implicitHeight, transferView.implicitHeight)
         readonly property real row2MinH: Math.max(380, bridgeView.implicitHeight + 36 + testimonialView.implicitHeight, ledgerView.implicitHeight)
         readonly property real row2H: Math.max(row2MinH, bodyViewport.height - row1H - 42)
 
@@ -217,6 +217,7 @@ Rectangle {
                             bridge: bridge
                             accountStore: accountStore
                             onOpenAddTokenModal: modalHost.openAddToken()
+                            onOpenTokenHoldingsModal: modalHost.openTokenHoldings()
                         }
 
                         TransferView {

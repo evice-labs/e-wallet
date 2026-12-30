@@ -58,6 +58,7 @@ Item {
                 visible: overviewCard.nftStore && overviewCard.nftStore.pendingCredits && overviewCard.nftStore.pendingCredits.length > 0
                 text: overviewCard.nftStore.isClaiming ? "Claiming..." : ("Claim " + overviewCard.nftStore.pendingCredits.length + " Pending")
                 isPrimary: true
+                isFlat: true
                 isCompact: true
                 enabled: !overviewCard.nftStore.isClaiming
                 onClicked: overviewCard.nftStore.claimPendingCredits(function (res) {
@@ -148,12 +149,14 @@ Item {
 
             Button {
                 text: "Prove Ownership"
+                isFlat: true
                 isCompact: true
                 onClicked: overviewCard.openNftProof(overviewCard.nftStore ? overviewCard.nftStore.selectedCollectionId : "", "")
             }
 
             Button {
                 text: "+ Manage"
+                isFlat: true
                 isCompact: true
                 onClicked: overviewCard.openNftSetup()
             }

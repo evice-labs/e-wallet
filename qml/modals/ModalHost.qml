@@ -31,6 +31,10 @@ Item {
         addTokenModal.open();
     }
 
+    function openTokenHoldings() {
+        tokenHoldingsModal.open();
+    }
+
     function openRevealSeed() {
         revealSeedModal.open();
     }
@@ -116,6 +120,12 @@ Item {
     AddTokenModal {
         id: addTokenModal
         accountStore: modalHost.accountStore
+    }
+
+    TokenHoldingsModal {
+        id: tokenHoldingsModal
+        accountStore: modalHost.accountStore
+        onOpenAddTokenModal: addTokenModal.open()
     }
 
     InfoModal {
