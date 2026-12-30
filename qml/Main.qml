@@ -19,12 +19,6 @@ Rectangle {
     WalletBridge {
         id: bridge
     }
-    Connections {
-        target: bridge
-        function onToastRequested(message, level) {
-            toastBanner.show(message, level);
-        }
-    }
     LogosStorageBridge {
         id: storageBridge
     }
@@ -340,15 +334,5 @@ Rectangle {
         accountStore: accountStore
         approvalManager: approvalManager
         nftStore: nftStore
-    }
-
-    // GLOBAL FLOATING TOAST NOTIFICATIONS
-    ToastBanner {
-        id: toastBanner
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.rightMargin: 28
-        anchors.bottomMargin: 24
-        z: 250
     }
 }

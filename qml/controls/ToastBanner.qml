@@ -5,6 +5,7 @@ import "../theme"
 Rectangle {
     id: toast
 
+    property var bridge: null
     property string message: ""
     property string level: "info" // "success" | "warning" | "error" | "info"
     property bool active: false
@@ -30,6 +31,13 @@ Rectangle {
 
     Theme {
         id: theme
+    }
+
+    Connections {
+        target: toast.bridge
+        function onToastRequested(message, level) {
+            toast.show(message, level);
+        }
     }
 
     Behavior on opacity {

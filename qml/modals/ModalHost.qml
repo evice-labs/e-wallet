@@ -1,4 +1,5 @@
 import QtQuick
+import "../controls"
 
 Item {
     id: modalHost
@@ -152,5 +153,15 @@ Item {
     ReceiveModal {
         id: receiveModal
         accountStore: modalHost.accountStore
+    }
+
+    ToastBanner {
+        id: toastBanner
+        bridge: modalHost.bridge
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: 28
+        anchors.bottomMargin: 24
+        z: 250
     }
 }
