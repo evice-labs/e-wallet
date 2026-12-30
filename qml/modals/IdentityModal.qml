@@ -197,6 +197,7 @@ ModalOverlay {
                 TextField {
                     id: scopeField
                     Layout.fillWidth: true
+                    useSurfaceFill: true
                     placeholder: "e.g. governance.logos.co"
                     text: modal.scopeInput
                     onTextChanged: modal.scopeInput = text
@@ -289,6 +290,7 @@ ModalOverlay {
                 TextField {
                     id: challengeField
                     Layout.fillWidth: true
+                    useSurfaceFill: true
                     placeholder: "0x..."
                     text: modal.challengeMessage
                     onTextChanged: modal.challengeMessage = text
@@ -388,6 +390,12 @@ ModalOverlay {
             color: theme.statusSuccess
             font.family: theme.fontFamily
             font.pixelSize: theme.fontSizeSmall
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: theme.borderSubtle
         }
 
         // Close action

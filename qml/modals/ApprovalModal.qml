@@ -250,229 +250,219 @@ ModalOverlay {
             }
         }
 
-        // 2. REQUEST SUMMARY & DISCLOSURE CARD
-        Rectangle {
+        // 2. REQUEST SUMMARY & DISCLOSURE SECTION
+        ColumnLayout {
             Layout.fillWidth: true
-            implicitHeight: actionCardCol.implicitHeight + 24
-            radius: theme.radiusCard
-            color: theme.bgSurface
-            border.color: "transparent"
-            border.width: 0
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            spacing: 8
+
+            Text {
+                text: (modal.isProofRequest || modal.isGateAction) ? "Collection & Context" : "Action"
+                color: theme.textPrimary
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fontSizeSmall
+                font.weight: Font.Medium
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: modal.sim ? (modal.sim.effect || "Smart contract execution") : "Simulating execution..."
+                color: theme.textSecondary
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fontSizeSmall
+                wrapMode: Text.WordWrap
+            }
 
             ColumnLayout {
-                id: actionCardCol
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 8
+                visible: modal.isProofRequest || modal.isGateAction || (modal.isNftTransfer && ((modal.sim && modal.sim.collection_id) || (modal.prompt && modal.prompt.collection_id)))
+                Layout.fillWidth: true
+                spacing: 4
 
                 Text {
-                    text: (modal.isProofRequest || modal.isGateAction) ? "Collection & Context" : "Action"
-                    color: theme.textPrimary
-                    font.family: theme.fontFamily
-                    font.pixelSize: theme.fontSizeSmall
-                    font.weight: Font.Medium
-                }
-
-                Text {
+                    visible: !!(modal.sim && modal.sim.collection_id) || !!(modal.prompt && modal.prompt.collection_id)
                     Layout.fillWidth: true
-                    text: modal.sim ? (modal.sim.effect || "Smart contract execution") : "Simulating execution..."
-                    color: theme.textSecondary
-                    font.family: theme.fontFamily
-                    font.pixelSize: theme.fontSizeSmall
-                    wrapMode: Text.WordWrap
-                }
-
-                ColumnLayout {
-                    visible: modal.isProofRequest || modal.isGateAction || (modal.isNftTransfer && ((modal.sim && modal.sim.collection_id) || (modal.prompt && modal.prompt.collection_id)))
-                    Layout.fillWidth: true
-                    spacing: 4
-
-                    Text {
-                        visible: !!(modal.sim && modal.sim.collection_id) || !!(modal.prompt && modal.prompt.collection_id)
-                        Layout.fillWidth: true
-                        text: "Collection: " + ((modal.sim && modal.sim.collection_id) ? modal.sim.collection_id : (modal.prompt ? modal.prompt.collection_id : ""))
-                        color: theme.textSecondary
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeTiny
-                        elide: Text.ElideMiddle
-                    }
-
-                    Text {
-                        visible: (modal.isProofRequest || modal.isGateAction) && ((modal.sim && modal.sim.context) || (modal.prompt && modal.prompt.context))
-                        Layout.fillWidth: true
-                        text: "Context: " + ((modal.sim && modal.sim.context) ? modal.sim.context : (modal.prompt ? modal.prompt.context : ""))
-                        color: theme.accentCyan
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeTiny
-                        elide: Text.ElideRight
-                    }
-
-                    Text {
-                        visible: modal.isNftTransfer && ((modal.sim && modal.sim.asset_id) || (modal.prompt && modal.prompt.asset_id))
-                        Layout.fillWidth: true
-                        text: "Asset / Holding: " + ((modal.sim && modal.sim.asset_id) ? modal.sim.asset_id : (modal.prompt ? modal.prompt.asset_id : "")) + ((modal.sim && modal.sim.holding_kind) ? (" (" + modal.sim.holding_kind + ")") : "")
-                        color: theme.textSecondary
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeTiny
-                        elide: Text.ElideMiddle
-                    }
-                }
-
-                // Disclosure lists for Proof Request / NFT Transfer
-                ColumnLayout {
-                    visible: modal.disclosesList.length > 0
-                    Layout.fillWidth: true
-                    spacing: 2
-
-                    Text {
-                        text: "What this discloses:"
-                        color: theme.textPrimary
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeTiny
-                        font.weight: Font.DemiBold
-                    }
-
-                    Repeater {
-                        model: modal.disclosesList
-                        delegate: Text {
-                            required property string modelData
-                            Layout.fillWidth: true
-                            text: "• " + modelData
-                            color: theme.textSecondary
-                            font.family: theme.fontFamily
-                            font.pixelSize: theme.fontSizeTiny
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-                }
-
-                ColumnLayout {
-                    visible: modal.doesNotDiscloseList.length > 0
-                    Layout.fillWidth: true
-                    spacing: 2
-
-                    Text {
-                        text: "What stays private:"
-                        color: theme.statusSuccess
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeTiny
-                        font.weight: Font.DemiBold
-                    }
-
-                    Repeater {
-                        model: modal.doesNotDiscloseList
-                        delegate: Text {
-                            required property string modelData
-                            Layout.fillWidth: true
-                            text: "✓ " + modelData
-                            color: theme.textMuted
-                            font.family: theme.fontFamily
-                            font.pixelSize: theme.fontSizeTiny
-                            wrapMode: Text.WordWrap
-                        }
-                    }
-                }
-
-                Text {
-                    visible: !modal.isProofRequest && modal.targetLabel() !== "-"
-                    text: (modal.prompt && (modal.prompt.request_kind === "native_transfer" || modal.prompt.request_kind === "nft_transfer")) ? "Recipient" : "Target Program"
-                    color: theme.textPrimary
-                    font.family: theme.fontFamily
-                    font.pixelSize: theme.fontSizeSmall
-                    font.weight: Font.Medium
-                }
-
-                Text {
-                    visible: !modal.isProofRequest && modal.targetLabel() !== "-"
-                    Layout.fillWidth: true
-                    text: modal.targetLabel()
+                    text: "Collection: " + ((modal.sim && modal.sim.collection_id) ? modal.sim.collection_id : (modal.prompt ? modal.prompt.collection_id : ""))
                     color: theme.textSecondary
                     font.family: theme.fontMono
-                    font.pixelSize: theme.fontSizeSmall
-                    wrapMode: Text.WrapAnywhere
+                    font.pixelSize: theme.fontSizeTiny
+                    elide: Text.ElideMiddle
                 }
+
+                Text {
+                    visible: (modal.isProofRequest || modal.isGateAction) && ((modal.sim && modal.sim.context) || (modal.prompt && modal.prompt.context))
+                    Layout.fillWidth: true
+                    text: "Context: " + ((modal.sim && modal.sim.context) ? modal.sim.context : (modal.prompt ? modal.prompt.context : ""))
+                    color: theme.accentCyan
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeTiny
+                    elide: Text.ElideRight
+                }
+
+                Text {
+                    visible: modal.isNftTransfer && ((modal.sim && modal.sim.asset_id) || (modal.prompt && modal.prompt.asset_id))
+                    Layout.fillWidth: true
+                    text: "Asset / Holding: " + ((modal.sim && modal.sim.asset_id) ? modal.sim.asset_id : (modal.prompt ? modal.prompt.asset_id : "")) + ((modal.sim && modal.sim.holding_kind) ? (" (" + modal.sim.holding_kind + ")") : "")
+                    color: theme.textSecondary
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeTiny
+                    elide: Text.ElideMiddle
+                }
+            }
+
+            // Disclosure lists for Proof Request / NFT Transfer
+            ColumnLayout {
+                visible: modal.disclosesList.length > 0
+                Layout.fillWidth: true
+                spacing: 2
+
+                Text {
+                    text: "What this discloses:"
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeTiny
+                    font.weight: Font.DemiBold
+                }
+
+                Repeater {
+                    model: modal.disclosesList
+                    delegate: Text {
+                        required property string modelData
+                        Layout.fillWidth: true
+                        text: "• " + modelData
+                        color: theme.textSecondary
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontSizeTiny
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
+            ColumnLayout {
+                visible: modal.doesNotDiscloseList.length > 0
+                Layout.fillWidth: true
+                spacing: 2
+
+                Text {
+                    text: "What stays private:"
+                    color: theme.statusSuccess
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeTiny
+                    font.weight: Font.DemiBold
+                }
+
+                Repeater {
+                    model: modal.doesNotDiscloseList
+                    delegate: Text {
+                        required property string modelData
+                        Layout.fillWidth: true
+                        text: "✓ " + modelData
+                        color: theme.textMuted
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontSizeTiny
+                        wrapMode: Text.WordWrap
+                    }
+                }
+            }
+
+            Text {
+                visible: !modal.isProofRequest && modal.targetLabel() !== "-"
+                text: (modal.prompt && (modal.prompt.request_kind === "native_transfer" || modal.prompt.request_kind === "nft_transfer")) ? "Recipient" : "Target Program"
+                color: theme.textPrimary
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fontSizeSmall
+                font.weight: Font.Medium
+            }
+
+            Text {
+                visible: !modal.isProofRequest && modal.targetLabel() !== "-"
+                Layout.fillWidth: true
+                text: modal.targetLabel()
+                color: theme.textSecondary
+                font.family: theme.fontMono
+                font.pixelSize: theme.fontSizeSmall
+                wrapMode: Text.WrapAnywhere
             }
         }
 
-        // 3. EXECUTION TELEMETRY CARD
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: telemetryCol.implicitHeight + 24
-            radius: theme.radiusCard
-            color: theme.bgSurface
-            border.color: "transparent"
-            border.width: 0
+            implicitHeight: 1
+            color: theme.borderSubtle
+        }
 
-            ColumnLayout {
-                id: telemetryCol
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 7
+        // 3. EXECUTION TELEMETRY SECTION
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            spacing: 7
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    Text {
-                        text: "Requested Scope"
-                        color: theme.textPrimary
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSmall
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                    Text {
-                        text: modal.scopeLabel()
-                        color: (modal.isProofRequest || modal.isGateAction) ? theme.statusSuccess : (modal.transferScope === "collection_wide" ? theme.statusDanger : theme.statusPublic)
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeSmall
-                        font.weight: Font.DemiBold
-                    }
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: "Requested Scope"
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
                 }
-
-                RowLayout {
+                Item {
                     Layout.fillWidth: true
-                    Text {
-                        text: "Simulation"
-                        color: theme.textPrimary
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSmall
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                    Text {
-                        Layout.maximumWidth: 260
-                        elide: Text.ElideRight
-                        text: modal.sim ? (modal.sim.state_diff || "Pending") : "Pending"
-                        color: theme.accentOrange
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeSmall
-                    }
                 }
+                Text {
+                    text: modal.scopeLabel()
+                    color: (modal.isProofRequest || modal.isGateAction) ? theme.statusSuccess : (modal.transferScope === "collection_wide" ? theme.statusDanger : theme.statusPublic)
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeSmall
+                    font.weight: Font.DemiBold
+                }
+            }
 
-                RowLayout {
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: "Simulation"
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
+                }
+                Item {
                     Layout.fillWidth: true
-                    Text {
-                        text: "Estimated Fee"
-                        color: theme.textPrimary
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSmall
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                    Text {
-                        text: modal.sim ? (modal.sim.gas_fee || "~275,640 units") : "~275,640 units"
-                        color: theme.textSecondary
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeSmall
-                    }
+                }
+                Text {
+                    Layout.maximumWidth: 260
+                    elide: Text.ElideRight
+                    text: modal.sim ? (modal.sim.state_diff || "Pending") : "Pending"
+                    color: theme.accentOrange
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeSmall
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: "Estimated Fee"
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                Text {
+                    text: modal.sim ? (modal.sim.gas_fee || "~275,640 units") : "~275,640 units"
+                    color: theme.textSecondary
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeSmall
                 }
             }
         }
 
         Text {
             Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
             text: (modal.isProofRequest || modal.isGateAction) ? "Only approve proof requests for dApps you trust." : "Only authorize transactions from dApps you trust."
             color: theme.textMuted
             font.family: theme.fontFamily
@@ -480,10 +470,15 @@ ModalOverlay {
             wrapMode: Text.WordWrap
         }
 
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: 1
+            color: theme.borderSubtle
+        }
+
         // ACTION BUTTONS
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 4
             spacing: 12
 
             Button {

@@ -361,139 +361,133 @@ ModalOverlay {
             }
         }
 
-        // 2. FROM & TO ADDRESS CARD
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: fromToCol.implicitHeight + 24
-            radius: theme.radiusCard
-            color: theme.bgSurface
-            border.color: "transparent"
-            border.width: 0
+            implicitHeight: 1
+            color: theme.borderSubtle
+        }
 
-            ColumnLayout {
-                id: fromToCol
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 8
+        // 2. FROM & TO ADDRESS SECTION
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            spacing: 8
 
-                // From Label
-                Text {
-                    text: "From"
-                    color: theme.textPrimary
-                    font.family: theme.fontFamily
-                    font.pixelSize: theme.fontSizeSmall
-                    font.weight: Font.Medium
-                }
+            // From Label
+            Text {
+                text: "From"
+                color: theme.textPrimary
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fontSizeSmall
+                font.weight: Font.Medium
+            }
 
-                // From Address Text
-                Text {
-                    Layout.fillWidth: true
-                    text: modal.getDisplayFrom()
-                    color: theme.textSecondary
-                    font.family: theme.fontMono
-                    font.pixelSize: theme.fontSizeSmall
-                    wrapMode: Text.WrapAnywhere
-                }
+            // From Address Text
+            Text {
+                Layout.fillWidth: true
+                text: modal.getDisplayFrom()
+                color: theme.textSecondary
+                font.family: theme.fontMono
+                font.pixelSize: theme.fontSizeSmall
+                wrapMode: Text.WrapAnywhere
+            }
 
-                // To Label
-                Text {
-                    text: "To"
-                    color: theme.textPrimary
-                    font.family: theme.fontFamily
-                    font.pixelSize: theme.fontSizeSmall
-                    font.weight: Font.Medium
-                }
+            // To Label
+            Text {
+                text: "To"
+                color: theme.textPrimary
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fontSizeSmall
+                font.weight: Font.Medium
+            }
 
-                // To Address Text
-                Text {
-                    Layout.fillWidth: true
-                    text: modal.getDisplayTo()
-                    color: theme.textSecondary
-                    font.family: theme.fontMono
-                    font.pixelSize: theme.fontSizeSmall
-                    wrapMode: Text.WrapAnywhere
-                }
+            // To Address Text
+            Text {
+                Layout.fillWidth: true
+                text: modal.getDisplayTo()
+                color: theme.textSecondary
+                font.family: theme.fontMono
+                font.pixelSize: theme.fontSizeSmall
+                wrapMode: Text.WrapAnywhere
             }
         }
 
-        // 3. TRANSACTION HASH CARD
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: txHashCol.implicitHeight + 24
-            radius: theme.radiusCard
-            color: theme.bgSurface
-            border.color: "transparent"
-            border.width: 0
+            implicitHeight: 1
+            color: theme.borderSubtle
+        }
 
-            ColumnLayout {
-                id: txHashCol
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 6
+        // 3. TRANSACTION HASH SECTION
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            spacing: 6
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 8
 
-                    // Tx Hash Label
-                    Text {
-                        text: "Tx Hash"
-                        color: theme.textPrimary
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSmall
-                        font.weight: Font.Medium
-                    }
-
-                    Item {
-                        Layout.fillWidth: true
-                    }
-
-                    Text {
-                        visible: modal.copyStatus.length > 0
-                        text: modal.copyStatus
-                        color: theme.statusSuccess
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeTiny
-                        font.weight: Font.Bold
-                    }
+                // Tx Hash Label
+                Text {
+                    text: "Tx Hash"
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
+                    font.weight: Font.Medium
                 }
 
-                // Card Hash
-                Rectangle {
+                Item {
                     Layout.fillWidth: true
-                    implicitHeight: hashText.implicitHeight + 14
-                    radius: theme.radiusSmall
-                    color: theme.bgSurfaceSubtle
-                    border.color: "transparent"
-                    border.width: 0
+                }
 
-                    Text {
-                        id: hashText
+                Text {
+                    visible: modal.copyStatus.length > 0
+                    text: modal.copyStatus
+                    color: theme.statusSuccess
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeTiny
+                    font.weight: Font.Bold
+                }
+            }
+
+            // Card Hash
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: hashText.implicitHeight + 14
+                radius: theme.radiusSmall
+                color: theme.bgSurface
+                border.color: "transparent"
+                border.width: 0
+
+                Text {
+                    id: hashText
+                    anchors.fill: parent
+                    anchors.margins: 7
+                    text: modal.getDisplayHash()
+                    color: hashHover.containsMouse ? theme.textPrimary : theme.textSecondary
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeSmall
+                    font.underline: true
+                    wrapMode: Text.WrapAnywhere
+                    verticalAlignment: Text.AlignVCenter
+
+                    MouseArea {
+                        id: hashHover
                         anchors.fill: parent
-                        anchors.margins: 7
-                        text: modal.getDisplayHash()
-                        color: hashHover.containsMouse ? theme.textPrimary : theme.textSecondary
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeSmall
-                        font.underline: true
-                        wrapMode: Text.WrapAnywhere
-                        verticalAlignment: Text.AlignVCenter
-
-                        MouseArea {
-                            id: hashHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (modal.txData) {
-                                    var hash = modal.txData.txHash || "";
-                                    if (hash && hash !== "-" && hash.indexOf("Not Indexed") === -1) {
-                                        copyHelper.text = hash;
-                                        copyHelper.selectAll();
-                                        copyHelper.copy();
-                                        modal.copyStatus = "Copied!";
-                                        resetCopyTimer.restart();
-                                    }
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (modal.txData) {
+                                var hash = modal.txData.txHash || "";
+                                if (hash && hash !== "-" && hash.indexOf("Not Indexed") === -1) {
+                                    copyHelper.text = hash;
+                                    copyHelper.selectAll();
+                                    copyHelper.copy();
+                                    modal.copyStatus = "Copied!";
+                                    resetCopyTimer.restart();
                                 }
                             }
                         }
@@ -502,227 +496,224 @@ ModalOverlay {
             }
         }
 
-        // 4. ON-CHAIN EXECUTION DETAILS CARD
         Rectangle {
             Layout.fillWidth: true
-            implicitHeight: telemetryCol.implicitHeight + 24
-            radius: theme.radiusCard
-            color: theme.bgSurface
-            border.color: "transparent"
-            border.width: 0
+            implicitHeight: 1
+            color: theme.borderSubtle
+        }
 
-            ColumnLayout {
-                id: telemetryCol
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 7
+        // 4. ON-CHAIN EXECUTION DETAILS SECTION
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 12
+            Layout.rightMargin: 12
+            spacing: 7
 
-                // Optional Row: dApp Origin
-                RowLayout {
-                    Layout.fillWidth: true
-                    visible: !!(txData && (txData.category === "dApps" || String(txData.status || "").toUpperCase() === "DAPP"))
-                    Text {
-                        text: "dApp Origin"
-                        color: theme.textPrimary
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSmall
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                    Text {
-                        text: txData ? (txData.dappName || txData.name || "External dApp") : "-"
-                        color: theme.statusPublic
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeSmall
-                        font.weight: Font.DemiBold
-                    }
+            // Optional Row: dApp Origin
+            RowLayout {
+                Layout.fillWidth: true
+                visible: !!(txData && (txData.category === "dApps" || String(txData.status || "").toUpperCase() === "DAPP"))
+                Text {
+                    text: "dApp Origin"
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
                 }
-
-                // Optional Row: Contract Action Summary
-                RowLayout {
+                Item {
                     Layout.fillWidth: true
-                    visible: !!(txData && (txData.category === "dApps" || String(txData.status || "").toUpperCase() === "DAPP") && txData.detail)
-                    Text {
-                        text: "Contract Action"
-                        color: theme.textPrimary
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSmall
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                    Text {
-                        Layout.maximumWidth: 280
-                        elide: Text.ElideRight
-                        text: txData ? String(txData.detail || "-") : "-"
-                        color: theme.textSecondary
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeSmall
-                    }
                 }
+                Text {
+                    text: txData ? (txData.dappName || txData.name || "External dApp") : "-"
+                    color: theme.statusPublic
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeSmall
+                    font.weight: Font.DemiBold
+                }
+            }
 
-                // Row 1: Detailed Timestamp
-                RowLayout {
+            // Optional Row: Contract Action Summary
+            RowLayout {
+                Layout.fillWidth: true
+                visible: !!(txData && (txData.category === "dApps" || String(txData.status || "").toUpperCase() === "DAPP") && txData.detail)
+                Text {
+                    text: "Contract Action"
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
+                }
+                Item {
                     Layout.fillWidth: true
-                    Text {
-                        text: "Timestamp (UTC)"
-                        color: theme.textPrimary
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSmall
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                    Text {
-                        text: {
-                            if (!txData)
-                                return "-";
-                            var dt = String(txData.detailedTime || "").replace(/\s*\([^)]*\)$/, "").trim();
-                            var ts = Number(txData.timestamp);
-                            if (!ts && dt) {
-                                var p = Date.parse(dt.replace(" UTC", "Z"));
-                                if (!isNaN(p))
-                                    ts = p;
-                            }
-                            if (ts) {
-                                var diffMs = Date.now() - ts;
-                                var rel = modal.formatRelativeAgo(diffMs);
-                                return (dt ? dt : "") + (rel.length > 0 ? (" (" + rel + ")") : "");
-                            }
-                            return dt || (txData.time || "Just now");
+                }
+                Text {
+                    Layout.maximumWidth: 280
+                    elide: Text.ElideRight
+                    text: txData ? String(txData.detail || "-") : "-"
+                    color: theme.textSecondary
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeSmall
+                }
+            }
+
+            // Row 1: Detailed Timestamp
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: "Timestamp (UTC)"
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                Text {
+                    text: {
+                        if (!txData)
+                            return "-";
+                        var dt = String(txData.detailedTime || "").replace(/\s*\([^)]*\)$/, "").trim();
+                        var ts = Number(txData.timestamp);
+                        if (!ts && dt) {
+                            var p = Date.parse(dt.replace(" UTC", "Z"));
+                            if (!isNaN(p))
+                                ts = p;
                         }
-                        color: theme.textSecondary
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeSmall
-                    }
-                }
-
-                // Row 2: Block Inclusion
-                RowLayout {
-                    Layout.fillWidth: true
-                    Text {
-                        text: "Block Status / Height"
-                        color: theme.textPrimary
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSmall
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                    Text {
-                        text: {
-                            if (!txData)
-                                return "Confirmed (Syncing Height...)";
-                            var bStr = String(txData.block || "");
-                            if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || txData.isFailed === true) {
-                                return "Drop from mempool";
-                            }
-                            if (bStr === "L1 Submitted") {
-                                return "L1 Submitted";
-                            }
-                            if (bStr === "L1 Included (Awaiting Finality)") {
-                                return "L1 Included (Awaiting Finality)";
-                            }
-                            var isBridge = String(txData.status || "").toLowerCase() === "channel bridge" || String(txData.route || "").toLowerCase().indexOf("logos l1") !== -1;
-                            if (bStr === "L1 Finalized") {
-                                return "L1 Finalized";
-                            }
-                            var isPending = (txData.block === "Pending" || txData.block === "Pending Block" || txData.block === "Sequencer Pending" || txData.isPending === true);
-                            if (isPending) {
-                                return "Sequencer Pending";
-                            }
-                            if (bStr.startsWith("Block #")) {
-                                return bStr;
-                            }
-                            if (bStr && bStr !== "-" && bStr !== "Sequencer Confirmed") {
-                                return "Block #" + bStr;
-                            }
-                            return isBridge ? "L1 Finalized" : "Pending On-Chain";
+                        if (ts) {
+                            var diffMs = Date.now() - ts;
+                            var rel = modal.formatRelativeAgo(diffMs);
+                            return (dt ? dt : "") + (rel.length > 0 ? (" (" + rel + ")") : "");
                         }
-                        color: {
-                            if (!txData)
-                                return theme.statusSuccess;
-                            var bStr = String(txData.block || "");
-                            if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || txData.isFailed === true) {
-                                return theme.statusDanger;
-                            }
-                            var isPending = (txData.block === "Pending" || txData.block === "Pending Block" || txData.block === "Sequencer Pending" || txData.isPending === true);
-                            return isPending ? theme.accentOrange : theme.statusSuccess;
+                        return dt || (txData.time || "Just now");
+                    }
+                    color: theme.textSecondary
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeSmall
+                }
+            }
+
+            // Row 2: Block Inclusion
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: "Block Status / Height"
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                Text {
+                    text: {
+                        if (!txData)
+                            return "Confirmed (Syncing Height...)";
+                        var bStr = String(txData.block || "");
+                        if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || txData.isFailed === true) {
+                            return "Drop from mempool";
                         }
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeSmall
-                        font.weight: Font.DemiBold
-                    }
-                }
-
-                // Row 3: Actual Gas Used
-                RowLayout {
-                    Layout.fillWidth: true
-                    Text {
-                        text: "Actual Gas Used"
-                        color: theme.textPrimary
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSmall
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                    Text {
-                        text: {
-                            if (!txData)
-                                return "0";
-                            if (txData.isIncoming)
-                                return "0 (Paid by Sender)";
-                            if (txData.block && String(txData.block).startsWith("Block #") && txData.gasUsed)
-                                return String(txData.gasUsed);
-                            return gasCalc.normalizeDisplay(txData.gasUsed, txData.isIncoming, txData.category, txData.status, txData.detail);
+                        if (bStr === "L1 Submitted") {
+                            return "L1 Submitted";
                         }
-                        color: theme.textSecondary
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeSmall
-                        font.weight: Font.DemiBold
+                        if (bStr === "L1 Included (Awaiting Finality)") {
+                            return "L1 Included (Awaiting Finality)";
+                        }
+                        var isBridge = String(txData.status || "").toLowerCase() === "channel bridge" || String(txData.route || "").toLowerCase().indexOf("logos l1") !== -1;
+                        if (bStr === "L1 Finalized") {
+                            return "L1 Finalized";
+                        }
+                        var isPending = (txData.block === "Pending" || txData.block === "Pending Block" || txData.block === "Sequencer Pending" || txData.isPending === true);
+                        if (isPending) {
+                            return "Sequencer Pending";
+                        }
+                        if (bStr.startsWith("Block #")) {
+                            return bStr;
+                        }
+                        if (bStr && bStr !== "-" && bStr !== "Sequencer Confirmed") {
+                            return "Block #" + bStr;
+                        }
+                        return isBridge ? "L1 Finalized" : "Pending On-Chain";
                     }
+                    color: {
+                        if (!txData)
+                            return theme.statusSuccess;
+                        var bStr = String(txData.block || "");
+                        if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || txData.isFailed === true) {
+                            return theme.statusDanger;
+                        }
+                        var isPending = (txData.block === "Pending" || txData.block === "Pending Block" || txData.block === "Sequencer Pending" || txData.isPending === true);
+                        return isPending ? theme.accentOrange : theme.statusSuccess;
+                    }
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeSmall
+                    font.weight: Font.DemiBold
                 }
+            }
 
-                // Row 4: Route / Direction
-                RowLayout {
-                    Layout.fillWidth: true
-                    Text {
-                        text: "Privacy Routing"
-                        color: theme.textPrimary
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSmall
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                    Text {
-                        text: modal.getCleanRoute()
-                        color: theme.textSecondary
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeSmall
-                    }
+            // Row 3: Actual Gas Used
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: "Actual Gas Used"
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
                 }
-
-                // Row 5: Zone & Network
-                RowLayout {
+                Item {
                     Layout.fillWidth: true
-                    Text {
-                        text: "Execution Zone"
-                        color: theme.textPrimary
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSmall
+                }
+                Text {
+                    text: {
+                        if (!txData)
+                            return "0";
+                        if (txData.isIncoming)
+                            return "0 (Paid by Sender)";
+                        if (txData.block && String(txData.block).startsWith("Block #") && txData.gasUsed)
+                            return String(txData.gasUsed);
+                        return gasCalc.normalizeDisplay(txData.gasUsed, txData.isIncoming, txData.category, txData.status, txData.detail);
                     }
-                    Item {
-                        Layout.fillWidth: true
-                    }
-                    Text {
-                        text: "Logos LEZ Testnet 0.4"
-                        color: theme.textSecondary
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSmall
-                    }
+                    color: theme.textSecondary
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeSmall
+                    font.weight: Font.DemiBold
+                }
+            }
+
+            // Row 4: Route / Direction
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: "Privacy Routing"
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                Text {
+                    text: modal.getCleanRoute()
+                    color: theme.textSecondary
+                    font.family: theme.fontMono
+                    font.pixelSize: theme.fontSizeSmall
+                }
+            }
+
+            // Row 5: Zone & Network
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: "Execution Zone"
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
+                }
+                Item {
+                    Layout.fillWidth: true
+                }
+                Text {
+                    text: "Logos LEZ Testnet 0.4"
+                    color: theme.textSecondary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
                 }
             }
         }

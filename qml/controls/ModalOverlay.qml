@@ -15,7 +15,7 @@ Item {
     property int dialogWidth: 480
     property int dialogHeight: 400
     property bool dismissible: true
-    readonly property real chromeHeight: 64 + headerRow.implicitHeight
+    readonly property real chromeHeight: 81 + headerRow.implicitHeight
 
     signal closed
 
@@ -45,7 +45,7 @@ Item {
     Rectangle {
         id: backdrop
         anchors.fill: parent
-        color: Qt.rgba(0.02, 0.02, 0.03, 0.85)
+        color: Qt.rgba(0.0, 0.0, 0.0, 0.72)
 
         MouseArea {
             anchors.fill: parent
@@ -63,10 +63,10 @@ Item {
         width: Math.min(parent.width - 40, overlay.dialogWidth)
         height: Math.min(parent.height - 40, overlay.dialogHeight)
         anchors.centerIn: parent
-        radius: theme.radiusCard
-        color: theme.bgSurfaceElevated
-        border.color: "transparent"
-        border.width: 0
+        radius: 12
+        color: theme.bgCanvas
+        border.color: theme.borderSubtle
+        border.width: 1
         clip: true
 
         // Eat clicks inside modal dialog
@@ -137,6 +137,13 @@ Item {
                         onClicked: overlay.close()
                     }
                 }
+            }
+
+            // Header Divider Line
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: theme.borderSubtle
             }
 
             // Content Bay

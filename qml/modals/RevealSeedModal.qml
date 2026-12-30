@@ -78,6 +78,7 @@ ModalOverlay {
             TextField {
                 id: passField
                 Layout.fillWidth: true
+                useSurfaceFill: true
                 label: "Master Password"
                 placeholder: "Enter master password to decrypt phrase..."
                 echoMode: TextInput.Password
@@ -94,9 +95,14 @@ ModalOverlay {
                 wrapMode: Text.WordWrap
             }
 
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: theme.borderSubtle
+            }
+
             RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: 6
                 spacing: 10
 
                 Item {
@@ -145,9 +151,14 @@ ModalOverlay {
                 wrapMode: Text.WordWrap
             }
 
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: theme.borderSubtle
+            }
+
             RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: 4
                 spacing: 10
 
                 Item {
