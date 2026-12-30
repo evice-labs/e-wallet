@@ -2,20 +2,24 @@ import QtQuick
 import QtQuick.Layouts
 import QtCore
 import "../theme"
-import "../controls"
 import "../state"
 
-Card {
+Item {
     id: ledgerCard
 
     required property var bridge
     required property var accountStore
 
+    Theme {
+        id: theme
+    }
+
     GasCalculator {
         id: gasCalc
     }
 
-    implicitHeight: Math.max(430, ledgerBody.implicitHeight + 88)
+    implicitWidth: 420
+    implicitHeight: Math.max(360, ledgerBody.implicitHeight)
 
     signal openTxDetailModal(var txData)
 
@@ -499,59 +503,66 @@ Card {
         step();
     }
 
-    title: "Transactions"
-
     ColumnLayout {
         id: ledgerBody
         anchors.fill: parent
-        spacing: 8
+        spacing: 10
 
-        // BODY: Filter Tabs & Transaction Items List
+        // Section Title
+        Text {
+            text: "Transactions"
+            color: theme.textPrimary
+            font.family: theme.fontFamily
+            font.pixelSize: 20
+            font.weight: Font.Bold
+        }
 
-        // Segmented Filter Tabs & Actions
+        // Underline Filter Tabs & Refresh Icon Button
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 8
 
-            SegmentedBar {
-                TabButton {
-                    text: "All"
-                    isActive: ledgerCard.activeFilter === "All"
-                    onClicked: {
-                        ledgerCard.activeFilter = "All";
-                        ledgerCard.currentPage = 0;
-                    }
-                }
-                TabButton {
-                    text: "Transfers"
-                    isActive: ledgerCard.activeFilter === "Transfers"
-                    onClicked: {
-                        ledgerCard.activeFilter = "Transfers";
-                        ledgerCard.currentPage = 0;
-                    }
-                }
-                TabButton {
-                    text: "Shields"
-                    isActive: ledgerCard.activeFilter === "Shields"
-                    onClicked: {
-                        ledgerCard.activeFilter = "Shields";
-                        ledgerCard.currentPage = 0;
-                    }
-                }
-                TabButton {
-                    text: "Testimonials"
-                    isActive: ledgerCard.activeFilter === "Testimonials"
-                    onClicked: {
-                        ledgerCard.activeFilter = "Testimonials";
-                        ledgerCard.currentPage = 0;
-                    }
-                }
-                TabButton {
-                    text: "dApps"
-                    isActive: ledgerCard.activeFilter === "dApps"
-                    onClicked: {
-                        ledgerCard.activeFilter = "dApps";
-                        ledgerCard.currentPage = 0;
+            RowLayout {
+                spacing: 16
+
+                Repeater {
+                    model: ["All", "Transfers", "Shields", "Testimonials", "dApps"]
+                    delegate: Item {
+                        required property string modelData
+                        readonly property bool isActive: ledgerCard.activeFilter === modelData
+                        implicitWidth: filterLbl.implicitWidth
+                        implicitHeight: 24
+
+                        Text {
+                            id: filterLbl
+                            anchors.top: parent.top
+                            text: modelData
+                            color: isActive ? theme.textPrimary : (filterMouse.containsMouse ? theme.textPrimary : theme.textMuted)
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fontSizeSmall
+                            font.weight: isActive ? Font.Bold : Font.Medium
+                        }
+
+                        Rectangle {
+                            visible: isActive
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            height: 2
+                            radius: 1
+                            color: theme.borderActive
+                        }
+
+                        MouseArea {
+                            id: filterMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                ledgerCard.activeFilter = modelData;
+                                ledgerCard.currentPage = 0;
+                            }
+                        }
                     }
                 }
             }
@@ -560,19 +571,40 @@ Card {
                 Layout.fillWidth: true
             }
 
-            // Refresh History Action Button
-            Button {
-                iconSource: "../assets/icons/Refresh.png"
-                isCompact: true
-                customWidth: 34
-                customHeight: 34
-                Layout.alignment: Qt.AlignVCenter
-                onClicked: {
-                    if (accountStore) {
-                        accountStore.refreshAccounts();
-                        accountStore.refreshTokens();
+            // Refresh History Icon Button
+            Item {
+                implicitWidth: 30
+                implicitHeight: 30
+
+                Image {
+                    anchors.centerIn: parent
+                    source: "../assets/icons/Refresh.png"
+                    width: 15
+                    height: 15
+                    fillMode: Image.PreserveAspectFit
+                    mipmap: true
+                    smooth: true
+                    opacity: refreshMouse.containsMouse ? 0.45 : 1.0
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: 100
+                        }
                     }
-                    ledgerCard.reconcilePendingTransactions();
+                }
+
+                MouseArea {
+                    id: refreshMouse
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (accountStore) {
+                            accountStore.refreshAccounts();
+                            accountStore.refreshTokens();
+                        }
+                        ledgerCard.reconcilePendingTransactions();
+                    }
                 }
             }
         }
@@ -581,7 +613,7 @@ Card {
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.topMargin: 10
+            Layout.topMargin: 12
             Layout.alignment: Qt.AlignCenter
             visible: ledgerCard.filteredTransactions.length === 0
             spacing: 8
@@ -617,7 +649,7 @@ Card {
         // Activity Items List
         ColumnLayout {
             Layout.fillWidth: true
-            Layout.topMargin: 10
+            Layout.topMargin: 4
             spacing: 0
             visible: ledgerCard.filteredTransactions.length > 0
 
@@ -631,15 +663,15 @@ Card {
                         visible: index > 0
                         Layout.fillWidth: true
                         implicitHeight: 1
-                        color: theme.borderSubtle
+                        color: Qt.rgba(1.0, 1.0, 1.0, 0.06)
                     }
 
                     Rectangle {
                         id: rowContainer
                         Layout.fillWidth: true
-                        height: 40
-                        radius: theme.radiusButton
-                        color: rowHover.containsMouse ? theme.bgSurfaceSubtle : "transparent"
+                        height: 44
+                        radius: theme.radiusMedium
+                        color: rowHover.containsMouse ? Qt.rgba(1.0, 1.0, 1.0, 0.05) : "transparent"
 
                         MouseArea {
                             id: rowHover
@@ -659,7 +691,7 @@ Card {
                             anchors.rightMargin: 6
                             spacing: 10
 
-                            // Left: Name, Status Typography, Time
+                            // Left: Title, Status Typography, Relative Time
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 2
@@ -751,27 +783,40 @@ Card {
             Layout.fillHeight: true
         }
 
-        // Windowing Pagination Controls
+        // Centered Pagination Controls (< 1–1 of 1 >)
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
-
-            Button {
-                text: "‹"
-                isCompact: true
-                customWidth: 28
-                customHeight: 28
-                Layout.preferredWidth: 28
-                Layout.preferredHeight: 28
-                enabled: ledgerCard.currentPage > 0
-                onClicked: {
-                    if (ledgerCard.currentPage > 0)
-                        ledgerCard.currentPage--;
-                }
-            }
+            spacing: 14
 
             Item {
                 Layout.fillWidth: true
+            }
+
+            Rectangle {
+                implicitWidth: 26
+                implicitHeight: 26
+                radius: 13
+                opacity: ledgerCard.currentPage > 0 ? 1.0 : 0.35
+                color: prevMouse.containsMouse && ledgerCard.currentPage > 0 ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : "transparent"
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "‹"
+                    color: theme.textSecondary
+                    font.family: theme.fontFamily
+                    font.pixelSize: 18
+                }
+
+                MouseArea {
+                    id: prevMouse
+                    anchors.fill: parent
+                    hoverEnabled: ledgerCard.currentPage > 0
+                    cursorShape: ledgerCard.currentPage > 0 ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: {
+                        if (ledgerCard.currentPage > 0)
+                            ledgerCard.currentPage--;
+                    }
+                }
             }
 
             Text {
@@ -788,22 +833,37 @@ Card {
                 font.pixelSize: theme.fontSizeSmall
             }
 
-            Item {
-                Layout.fillWidth: true
+            Rectangle {
+                id: nextBtn
+                readonly property bool hasNext: (ledgerCard.currentPage + 1) < ledgerCard.totalPages
+                implicitWidth: 26
+                implicitHeight: 26
+                radius: 13
+                opacity: nextBtn.hasNext ? 1.0 : 0.35
+                color: nextMouse.containsMouse && nextBtn.hasNext ? Qt.rgba(1.0, 1.0, 1.0, 0.08) : "transparent"
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "›"
+                    color: theme.textSecondary
+                    font.family: theme.fontFamily
+                    font.pixelSize: 18
+                }
+
+                MouseArea {
+                    id: nextMouse
+                    anchors.fill: parent
+                    hoverEnabled: nextBtn.hasNext
+                    cursorShape: nextBtn.hasNext ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: {
+                        if ((ledgerCard.currentPage + 1) < ledgerCard.totalPages)
+                            ledgerCard.currentPage++;
+                    }
+                }
             }
 
-            Button {
-                text: "›"
-                isCompact: true
-                customWidth: 28
-                customHeight: 28
-                Layout.preferredWidth: 28
-                Layout.preferredHeight: 28
-                enabled: (ledgerCard.currentPage + 1) < ledgerCard.totalPages
-                onClicked: {
-                    if ((ledgerCard.currentPage + 1) < ledgerCard.totalPages)
-                        ledgerCard.currentPage++;
-                }
+            Item {
+                Layout.fillWidth: true
             }
         }
     }

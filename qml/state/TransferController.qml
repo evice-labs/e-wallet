@@ -308,25 +308,6 @@ Item {
         });
     }
 
-    function setMaxAmount() {
-        var active = accountStore.activeAccount;
-        if (!active)
-            return;
-
-        if (selectedAsset === "token" && selectedToken) {
-            var tokBal = parseFloat(selectedToken.formatted_balance ? selectedToken.formatted_balance.replace(/,/g, "") : "0") || 0;
-            amountInput = tokBal > 0 ? Math.floor(tokBal).toString() : "0";
-        } else {
-            var isSenderPriv = (transferMode === "priv_to_pub" || transferMode === "priv_to_priv");
-            var poolBalStr = isSenderPriv ? accountStore.activeShieldedBalance : accountStore.activePublicBalance;
-            var bal = parseFloat(poolBalStr ? String(poolBalStr).replace(/,/g, "") : "0") || 0;
-            var gasInfo = gasCalc.calculateTransferGas(transferMode, false);
-            var feeReserve = isSenderPriv ? Math.ceil(gasInfo.atomicFee * 1.65) : gasInfo.atomicFee;
-            var spendable = Math.max(0, bal - feeReserve);
-            amountInput = spendable > 0 ? Math.floor(spendable).toString() : "0";
-        }
-    }
-
     function validate(): var {
         var active = accountStore.activeAccount;
         if (!active) {

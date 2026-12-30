@@ -23,6 +23,10 @@ Item {
         profileModal.open();
     }
 
+    function openReceive() {
+        receiveModal.open();
+    }
+
     function openAddToken() {
         addTokenModal.open();
     }
@@ -133,5 +137,10 @@ Item {
     NftProofModal {
         id: nftProofModal
         nftStore: modalHost.nftStore
+    }
+
+    ReceiveModal {
+        id: receiveModal
+        accountStore: modalHost.accountStore
     }
 }

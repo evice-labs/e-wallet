@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../theme"
 import "../controls"
 
-Card {
+Item {
     id: testimonialCard
 
     required property var bridge
@@ -11,8 +11,12 @@ Card {
     property var testimonialCtrl: null
     property var ledgerViewRef: null
 
-    implicitHeight: Math.max(204, testimonialBody.implicitHeight + 88)
-    title: "Testimonials"
+    implicitWidth: 420
+    implicitHeight: testimonialCol.implicitHeight
+
+    Theme {
+        id: theme
+    }
 
     Connections {
         target: testimonialCtrl
@@ -29,9 +33,18 @@ Card {
     }
 
     ColumnLayout {
-        id: testimonialBody
+        id: testimonialCol
         anchors.fill: parent
         spacing: 8
+
+        // Section Title
+        Text {
+            text: "Testimonials"
+            color: theme.textPrimary
+            font.family: theme.fontFamily
+            font.pixelSize: 20
+            font.weight: Font.Bold
+        }
 
         // Target Contract Info & Automatic Active Account Author Readout
         RowLayout {
@@ -47,7 +60,6 @@ Card {
                 Layout.fillWidth: true
             }
 
-            // System-derived Author Affordance
             RowLayout {
                 spacing: 4
                 Text {
@@ -66,10 +78,11 @@ Card {
             }
         }
 
-        // Single Intuitive Message Input Field
+        // Message Input Field
         TextField {
             id: msgInput
             Layout.fillWidth: true
+            useSurfaceFill: true
             placeholder: "Say something on-chain..."
             text: testimonialCtrl ? testimonialCtrl.messageInput : ""
             onTextChanged: {
@@ -84,7 +97,6 @@ Card {
             Layout.fillWidth: true
             spacing: 8
 
-            // Status Feedback Readout
             Text {
                 visible: !!(testimonialCtrl && testimonialCtrl.statusMessage.length > 0)
                 Layout.fillWidth: true
@@ -100,9 +112,8 @@ Card {
                 Layout.fillWidth: true
             }
 
-            // Compact Byte Counter
             Text {
-                text: (testimonialCtrl ? testimonialCtrl.currentByteLength : 0) + "/280 B"
+                text: (testimonialCtrl ? testimonialCtrl.currentByteLength : 0) + " / 280 B"
                 color: (testimonialCtrl && testimonialCtrl.remainingBytes < 0) ? theme.statusDanger : theme.textMuted
                 font.family: theme.fontMono
                 font.pixelSize: theme.fontSizeSmall
