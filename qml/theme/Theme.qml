@@ -4,7 +4,7 @@ QtObject {
     id: theme
 
     // ── Surfaces & Backgrounds ────────────────────────────────
-    readonly property color bgCanvas: "#0E1014"
+    readonly property color bgCanvas: "#171717"
     readonly property color bgSurface: "#262626"
     readonly property color bgSurfaceElevated: "#2F2F2F"
     readonly property color bgSurfaceSubtle: "#343434"

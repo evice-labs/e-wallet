@@ -141,7 +141,7 @@ Item {
                 width: 196
                 height: menuCol.implicitHeight + 12
                 radius: theme.radiusLarge
-                color: "#181C24"
+                color: theme.bgSurface
                 border.color: "transparent"
                 border.width: 0
                 z: 60

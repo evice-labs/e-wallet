@@ -149,7 +149,7 @@ Item {
                         color: {
                             if (bridgeCtrl && bridgeCtrl.isMining)
                                 return miningBtnMouse.containsMouse ? "#991B1B" : "#B91C1C";
-                            return miningBtnMouse.pressed ? "#07080A" : (miningBtnMouse.containsMouse ? "#1C1F26" : theme.bgCanvas);
+                            return miningBtnMouse.pressed ? "#0D0D0D" : (miningBtnMouse.containsMouse ? theme.bgSurface : theme.bgCanvas);
                         }
                         border.color: "transparent"
                         border.width: 0
@@ -252,7 +252,7 @@ Item {
                         implicitHeight: 32
                         radius: theme.radiusLarge
                         opacity: 1.0
-                        color: bridgeBtnMouse.pressed ? "#07080A" : (bridgeBtnMouse.containsMouse ? "#1C1F26" : theme.bgCanvas)
+                        color: bridgeBtnMouse.pressed ? "#0D0D0D" : (bridgeBtnMouse.containsMouse ? theme.bgSurface : theme.bgCanvas)
                         border.color: "transparent"
                         border.width: 0
 
