@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../theme"
 import "../controls"
 
-Card {
+Item {
     id: overviewCard
 
     required property var nftStore
@@ -12,13 +12,47 @@ Card {
     signal openNftSetup
     signal openNftProof(string collectionId, string programId)
 
-    title: "Collections"
-    subtitle: "Public & Shielded Non-Fungible Assets"
-    implicitHeight: Math.max(295, overviewBody.implicitHeight + 88)
+    implicitWidth: 640
+    implicitHeight: overviewBody.implicitHeight
 
-    headerRight: Component {
+    Theme {
+        id: theme
+    }
+
+    ColumnLayout {
+        id: overviewBody
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        spacing: 16
+
+        // Frameless Header Row
         RowLayout {
-            spacing: 8
+            Layout.fillWidth: true
+            spacing: 14
+
+            ColumnLayout {
+                spacing: 2
+
+                Text {
+                    text: "Collections"
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: 20
+                    font.weight: Font.Bold
+                }
+
+                Text {
+                    text: "Public & Shielded Non-Fungible Assets"
+                    color: theme.textSecondary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
+                }
+            }
+
+            Item {
+                Layout.fillWidth: true
+            }
 
             Button {
                 visible: overviewCard.nftStore && overviewCard.nftStore.pendingCredits && overviewCard.nftStore.pendingCredits.length > 0
@@ -35,22 +69,79 @@ Card {
                 })
             }
 
-            SegmentedBar {
-                TabButton {
-                    text: "Active Account"
-                    isActive: overviewCard.nftStore && overviewCard.nftStore.scopeFilter === "active"
-                    onClicked: {
-                        overviewCard.nftStore.scopeFilter = "active";
-                        overviewCard.nftStore.refreshCollections();
+            // Underline Scope Switcher
+            RowLayout {
+                spacing: 16
+
+                Item {
+                    implicitWidth: activeScopeLbl.implicitWidth
+                    implicitHeight: 24
+
+                    Text {
+                        id: activeScopeLbl
+                        anchors.top: parent.top
+                        text: "Active Account"
+                        color: (overviewCard.nftStore && overviewCard.nftStore.scopeFilter === "active") ? theme.textPrimary : (activeScopeMouse.containsMouse ? theme.textPrimary : theme.textMuted)
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontSizeSmall
+                        font.weight: (overviewCard.nftStore && overviewCard.nftStore.scopeFilter === "active") ? Font.Bold : Font.Medium
+                    }
+
+                    Rectangle {
+                        visible: overviewCard.nftStore && overviewCard.nftStore.scopeFilter === "active"
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 2
+                        radius: 1
+                        color: theme.borderActive
+                    }
+
+                    MouseArea {
+                        id: activeScopeMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            overviewCard.nftStore.scopeFilter = "active";
+                            overviewCard.nftStore.refreshCollections();
+                        }
                     }
                 }
 
-                TabButton {
-                    text: "All Accounts"
-                    isActive: overviewCard.nftStore && overviewCard.nftStore.scopeFilter === "all"
-                    onClicked: {
-                        overviewCard.nftStore.scopeFilter = "all";
-                        overviewCard.nftStore.refreshCollections();
+                Item {
+                    implicitWidth: allScopeLbl.implicitWidth
+                    implicitHeight: 24
+
+                    Text {
+                        id: allScopeLbl
+                        anchors.top: parent.top
+                        text: "All Accounts"
+                        color: (overviewCard.nftStore && overviewCard.nftStore.scopeFilter === "all") ? theme.textPrimary : (allScopeMouse.containsMouse ? theme.textPrimary : theme.textMuted)
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontSizeSmall
+                        font.weight: (overviewCard.nftStore && overviewCard.nftStore.scopeFilter === "all") ? Font.Bold : Font.Medium
+                    }
+
+                    Rectangle {
+                        visible: overviewCard.nftStore && overviewCard.nftStore.scopeFilter === "all"
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        height: 2
+                        radius: 1
+                        color: theme.borderActive
+                    }
+
+                    MouseArea {
+                        id: allScopeMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            overviewCard.nftStore.scopeFilter = "all";
+                            overviewCard.nftStore.refreshCollections();
+                        }
                     }
                 }
             }
@@ -67,103 +158,156 @@ Card {
                 onClicked: overviewCard.openNftSetup()
             }
 
-            Button {
-                iconSource: "../assets/icons/Refresh.png"
-                isCompact: true
-                enabled: overviewCard.nftStore && !overviewCard.nftStore.isLoading
-                onClicked: overviewCard.nftStore.refreshAll()
+            // Refresh Icon Button
+            Item {
+                Layout.preferredWidth: 28
+                Layout.preferredHeight: 28
+                opacity: (overviewCard.nftStore && overviewCard.nftStore.isLoading) ? 0.35 : 1.0
+
+                Image {
+                    anchors.centerIn: parent
+                    source: "../assets/icons/Refresh.png"
+                    width: 15
+                    height: 15
+                    fillMode: Image.PreserveAspectFit
+                    mipmap: true
+                    smooth: true
+                    opacity: refreshNftMouse.containsMouse ? 0.45 : 1.0
+
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: 100
+                        }
+                    }
+                }
+
+                MouseArea {
+                    id: refreshNftMouse
+                    anchors.fill: parent
+                    hoverEnabled: !(overviewCard.nftStore && overviewCard.nftStore.isLoading)
+                    cursorShape: (overviewCard.nftStore && overviewCard.nftStore.isLoading) ? Qt.BusyCursor : Qt.PointingHandCursor
+                    onClicked: {
+                        if (overviewCard.nftStore && !overviewCard.nftStore.isLoading)
+                            overviewCard.nftStore.refreshAll();
+                    }
+                }
             }
         }
-    }
 
-    ColumnLayout {
-        id: overviewBody
-        anchors.fill: parent
-        spacing: 10
-
-        // Compact Metrics Strip
+        // Triple Solid Accent Metric Cards (Yellow / Orange / Charcoal Gray)
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: 16
 
-            InsetPanel {
+            // Owned NFTs (Solid Vivid Yellow)
+            Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 54
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 104
+                radius: 12
+                color: theme.miningSurface
+                border.width: 0
+                border.color: "transparent"
 
-                Column {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 2
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 18
+                    spacing: 4
 
                     Text {
                         text: "OWNED NFTS"
-                        color: theme.textMuted
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeTiny
+                        color: "#0A0B0E"
+                        font.family: theme.fontFamily
+                        font.pixelSize: 12
+                        font.bold: true
+                    }
+
+                    Item {
+                        Layout.fillHeight: true
                     }
 
                     Text {
                         text: String((overviewCard.nftStore && overviewCard.nftStore.nfts) ? overviewCard.nftStore.nfts.length : 0)
-                        color: theme.textPrimary
+                        color: "#0A0B0E"
                         font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSubtitle
-                        font.weight: theme.weightBold
+                        font.pixelSize: 28
+                        font.bold: true
                     }
                 }
             }
 
-            InsetPanel {
+            // Collections (Solid Vivid Orange)
+            Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 54
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 104
+                radius: 12
+                color: theme.bridgeSurface
+                border.width: 0
+                border.color: "transparent"
 
-                Column {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 2
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 18
+                    spacing: 4
 
                     Text {
                         text: "COLLECTIONS"
-                        color: theme.textMuted
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeTiny
+                        color: "#0A0B0E"
+                        font.family: theme.fontFamily
+                        font.pixelSize: 12
+                        font.bold: true
+                    }
+
+                    Item {
+                        Layout.fillHeight: true
                     }
 
                     Text {
                         text: String((overviewCard.nftStore && overviewCard.nftStore.collections) ? overviewCard.nftStore.collections.length : 0)
-                        color: theme.textPrimary
+                        color: "#0A0B0E"
                         font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSubtitle
-                        font.weight: theme.weightBold
+                        font.pixelSize: 28
+                        font.bold: true
                     }
                 }
             }
 
-            InsetPanel {
+            // Pending Credits (Solid Charcoal Gray)
+            Rectangle {
+                id: pendingCard
+                readonly property int pCount: (overviewCard.nftStore && overviewCard.nftStore.pendingCredits) ? overviewCard.nftStore.pendingCredits.length : 0
                 Layout.fillWidth: true
-                Layout.preferredHeight: 54
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 104
+                radius: 12
+                color: theme.bgSurface
+                border.width: 0
+                border.color: "transparent"
 
-                Column {
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: 2
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 18
+                    spacing: 4
 
                     Text {
                         text: "PENDING CREDITS"
-                        color: theme.textMuted
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeTiny
+                        color: theme.textSecondary
+                        font.family: theme.fontFamily
+                        font.pixelSize: 12
+                        font.bold: true
+                    }
+
+                    Item {
+                        Layout.fillHeight: true
                     }
 
                     Text {
-                        readonly property int pCount: (overviewCard.nftStore && overviewCard.nftStore.pendingCredits) ? overviewCard.nftStore.pendingCredits.length : 0
-                        text: String(pCount)
-                        color: pCount > 0 ? theme.accentOrange : theme.textPrimary
+                        text: String(pendingCard.pCount)
+                        color: pendingCard.pCount > 0 ? theme.accentOrange : theme.textPrimary
                         font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSubtitle
-                        font.weight: theme.weightBold
+                        font.pixelSize: 28
+                        font.bold: true
                     }
                 }
             }
@@ -199,7 +343,7 @@ Card {
                 height: 30
                 width: allColLabel.implicitWidth + 20
                 radius: theme.radiusSmall
-                color: (overviewCard.nftStore.selectedCollectionId === "") ? theme.borderActive : theme.bgSurfaceElevated
+                color: (overviewCard.nftStore.selectedCollectionId === "") ? theme.borderActive : theme.bgSurface
 
                 Text {
                     id: allColLabel
@@ -227,7 +371,7 @@ Card {
                     height: 30
                     width: pillRow.implicitWidth + 20
                     radius: theme.radiusSmall
-                    color: isSelected ? theme.borderActive : theme.bgSurfaceElevated
+                    color: isSelected ? theme.borderActive : theme.bgSurface
                     border.width: colPill.metaInfo.isHealthy ? 0 : 1
                     border.color: colPill.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange
 
@@ -260,12 +404,6 @@ Card {
                     }
                 }
             }
-        }
-
-        // Bottom Spacer
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
         }
     }
 }

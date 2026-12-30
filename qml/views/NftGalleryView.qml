@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../theme"
 import "../controls"
 
-Card {
+Item {
     id: galleryCard
 
     required property var nftStore
@@ -12,7 +12,15 @@ Card {
     signal openNftDetail(var nftItem)
     signal openNftSetup
 
-    title: {
+    property real minPageHeight: 280
+    implicitWidth: 640
+    implicitHeight: Math.max(minPageHeight, bodyCol.implicitHeight)
+
+    Theme {
+        id: theme
+    }
+
+    readonly property string headerTitle: {
         if (!nftStore || !nftStore.selectedCollectionId)
             return "Holdings";
         for (var i = 0; i < (nftStore.collections ? nftStore.collections.length : 0); i++) {
@@ -21,9 +29,6 @@ Card {
         }
         return "Holdings";
     }
-    subtitle: "Showing " + galleryCard.visibleItems.length + " asset(s)"
-    property real minPageHeight: 260
-    implicitHeight: Math.max(minPageHeight, bodyCol.implicitHeight + 88)
 
     readonly property var visibleItems: {
         if (!nftStore || !Array.isArray(nftStore.nfts))
@@ -42,51 +47,75 @@ Card {
 
     ColumnLayout {
         id: bodyCol
-        width: parent.width
-        spacing: 12
+        anchors.fill: parent
+        spacing: 14
 
-        // Empty State
-        Rectangle {
+        // Section Header
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 2
+
+            Text {
+                text: galleryCard.headerTitle
+                color: theme.textPrimary
+                font.family: theme.fontFamily
+                font.pixelSize: 20
+                font.weight: Font.Bold
+            }
+
+            Text {
+                text: "Showing " + galleryCard.visibleItems.length + " asset(s)"
+                color: theme.textSecondary
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fontSizeSmall
+            }
+        }
+
+        // Centered Empty State
+        ColumnLayout {
             visible: galleryCard.visibleItems.length === 0
             Layout.fillWidth: true
-            implicitHeight: 168
-            radius: theme.radiusSmall
-            color: theme.bgInsetTrough
+            Layout.fillHeight: true
+            spacing: 6
 
-            ColumnLayout {
-                anchors.centerIn: parent
-                spacing: 4
-                width: parent.width - 32
+            Item {
+                Layout.fillHeight: true
+            }
 
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    text: galleryCard.nftStore && galleryCard.nftStore.isLoading ? "Syncing NFT holdings..." : "No NFTs found in current scope"
-                    color: theme.textPrimary
-                    font.family: theme.fontFamily
-                    font.pixelSize: theme.fontSizeBody
-                    font.weight: Font.DemiBold
-                }
+            Text {
+                Layout.fillWidth: true
+                horizontalAlignment: Text.AlignHCenter
+                text: galleryCard.nftStore && galleryCard.nftStore.isLoading ? "Syncing NFT holdings..." : "No NFTs found in current scope"
+                color: theme.textPrimary
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fontSizeBody
+                font.weight: Font.DemiBold
+            }
 
-                Text {
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.fillWidth: true
-                    horizontalAlignment: Text.AlignHCenter
-                    text: "Initialize an account holding for a collection definition or switch to All Accounts to inspect all public and shielded NFTs."
-                    color: theme.textSecondary
-                    font.family: theme.fontFamily
-                    font.pixelSize: theme.fontSizeSmall
-                    wrapMode: Text.WordWrap
-                }
+            Text {
+                Layout.fillWidth: true
+                Layout.maximumWidth: 520
+                Layout.alignment: Qt.AlignHCenter
+                horizontalAlignment: Text.AlignHCenter
+                text: "Initialize an account holding for a collection definition or switch to All Accounts to inspect all public and shielded NFTs."
+                color: theme.textSecondary
+                font.family: theme.fontFamily
+                font.pixelSize: theme.fontSizeSmall
+                wrapMode: Text.WordWrap
+            }
 
-                Button {
-                    text: "+ Initialize NFT Holding"
-                    isPrimary: true
-                    isCompact: true
-                    visible: !galleryCard.nftStore || !galleryCard.nftStore.isLoading
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.topMargin: 8
-                    onClicked: galleryCard.openNftSetup()
-                }
+            Button {
+                text: "+ Initialize NFT Holding"
+                isPrimary: true
+                isCompact: true
+                visible: !galleryCard.nftStore || !galleryCard.nftStore.isLoading
+                Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 10
+                onClicked: galleryCard.openNftSetup()
+            }
+
+            Item {
+                Layout.fillHeight: true
             }
         }
 
@@ -95,8 +124,8 @@ Card {
             visible: galleryCard.visibleItems.length > 0
             Layout.fillWidth: true
             columns: galleryCard.width >= 820 ? 3 : (galleryCard.width >= 540 ? 2 : 1)
-            columnSpacing: 10
-            rowSpacing: 10
+            columnSpacing: 16
+            rowSpacing: 16
 
             Repeater {
                 model: galleryCard.visibleItems
@@ -110,10 +139,10 @@ Card {
 
                     Layout.fillWidth: true
                     implicitHeight: tileCol.implicitHeight + 20
-                    radius: theme.radiusSmall
-                    color: tileHover.containsMouse ? theme.bgSurfaceSubtle : theme.bgSurfaceElevated
+                    radius: 10
+                    color: tileHover.containsMouse ? "#1F242E" : "#181C24"
                     border.width: 1
-                    border.color: tileHover.containsMouse ? theme.borderActive : theme.borderSubtle
+                    border.color: tileHover.containsMouse ? theme.borderActive : "transparent"
 
                     ColumnLayout {
                         id: tileCol
@@ -124,7 +153,7 @@ Card {
                         Rectangle {
                             Layout.fillWidth: true
                             implicitHeight: 132
-                            radius: theme.radiusTiny
+                            radius: theme.radiusSmall
                             color: theme.bgInsetTrough
                             clip: true
 
@@ -262,6 +291,12 @@ Card {
                     }
                 }
             }
+        }
+
+        // Keeps non-empty grid top-aligned inside minPageHeight
+        Item {
+            visible: galleryCard.visibleItems.length > 0
+            Layout.fillHeight: true
         }
     }
 }
