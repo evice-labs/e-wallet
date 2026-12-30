@@ -225,7 +225,7 @@ ModalOverlay {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 12
+        spacing: 16
 
         // SCROLLABLE BODY CONTAINER
         Item {
@@ -1477,12 +1477,6 @@ ModalOverlay {
         }
 
         // STATIC MODAL FOOTER ACTIONS
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 1
-            color: theme.borderSubtle
-        }
-
         RowLayout {
             Layout.fillWidth: true
             spacing: 10

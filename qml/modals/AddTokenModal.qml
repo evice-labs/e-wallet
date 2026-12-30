@@ -9,7 +9,7 @@ ModalOverlay {
     title: "Add Token Holding"
     subtitle: "Track and Manage Fungible Token Program Assets on LEZ"
     dialogWidth: 520
-    dialogHeight: 550
+    dialogHeight: Math.ceil(addTokenCol.implicitHeight + modal.chromeHeight)
 
     required property var accountStore
 
@@ -80,7 +80,10 @@ ModalOverlay {
     }
 
     ColumnLayout {
-        anchors.fill: parent
+        id: addTokenCol
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
         spacing: 12
 
         // CARD 1: TOKEN SPECIFICATION
@@ -260,13 +263,10 @@ ModalOverlay {
             wrapMode: Text.WordWrap
         }
 
-        Item {
-            Layout.fillHeight: true
-        }
-
         // Modal Action Buttons
         RowLayout {
             Layout.fillWidth: true
+            Layout.topMargin: 4
             spacing: 10
 
             Button {

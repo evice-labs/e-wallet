@@ -15,6 +15,7 @@ Item {
     property int dialogWidth: 480
     property int dialogHeight: 400
     property bool dismissible: true
+    readonly property real chromeHeight: 64 + headerRow.implicitHeight
 
     signal closed
 
@@ -81,6 +82,7 @@ Item {
 
             // Modal Header
             RowLayout {
+                id: headerRow
                 Layout.fillWidth: true
                 spacing: 12
 
@@ -135,13 +137,6 @@ Item {
                         onClicked: overlay.close()
                     }
                 }
-            }
-
-            // Divider Line
-            Rectangle {
-                Layout.fillWidth: true
-                implicitHeight: 1
-                color: theme.borderSubtle
             }
 
             // Content Bay
