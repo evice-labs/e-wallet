@@ -28,6 +28,11 @@ Item {
 
     Connections {
         target: bridgeCtrl
+        function onStatusMessageChanged() {
+            if (bridge && bridgeCtrl && bridgeCtrl.statusMessage && bridgeCtrl.statusMessage.length > 0) {
+                bridge.toastRequested(bridgeCtrl.statusMessage, bridgeCtrl.isSuccessStatus ? "success" : "warning");
+            }
+        }
         function onDepositSuccess(amount, txHash, channelId, depositOpId, receiptAccountId) {
             if (bridgeCard.ledgerViewRef) {
                 var acc = accountStore.activeAccount;
@@ -171,24 +176,18 @@ Item {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 if (bridgeCard.isPrivateActive && (!bridgeCtrl || !bridgeCtrl.isMining)) {
-                                    if (bridgeCtrl) {
-                                        bridgeCtrl.statusMessage = "Public account required";
-                                        bridgeCtrl.isSuccessStatus = false;
-                                    }
+                                    if (bridge)
+                                        bridge.toastRequested("Public account required", "warning");
                                     return;
                                 }
                                 if (!bridgeCard.isNodeOnline && (!bridgeCtrl || !bridgeCtrl.isMining)) {
-                                    if (bridgeCtrl) {
-                                        bridgeCtrl.statusMessage = "L1 node offline";
-                                        bridgeCtrl.isSuccessStatus = false;
-                                    }
+                                    if (bridge)
+                                        bridge.toastRequested("L1 node offline", "warning");
                                     return;
                                 }
                                 if (bridgeCard.isBridging) {
-                                    if (bridgeCtrl) {
-                                        bridgeCtrl.statusMessage = "Bridge in progress";
-                                        bridgeCtrl.isSuccessStatus = true;
-                                    }
+                                    if (bridge)
+                                        bridge.toastRequested("Bridge in progress", "info");
                                     return;
                                 }
                                 if (bridgeCtrl) {
@@ -273,20 +272,14 @@ Item {
                             cursorShape: Qt.PointingHandCursor
                             onClicked: {
                                 if (bridgeCard.isPrivateActive) {
-                                    if (bridgeCtrl) {
-                                        bridgeCtrl.statusMessage = "Public account required";
-                                        bridgeCtrl.isSuccessStatus = false;
-                                    }
+                                    if (bridge)
+                                        bridge.toastRequested("Public account required", "warning");
                                 } else if (!bridgeCard.isNodeOnline) {
-                                    if (bridgeCtrl) {
-                                        bridgeCtrl.statusMessage = "L1 node offline";
-                                        bridgeCtrl.isSuccessStatus = false;
-                                    }
+                                    if (bridge)
+                                        bridge.toastRequested("L1 node offline", "warning");
                                 } else if (bridgeCard.isBridging) {
-                                    if (bridgeCtrl) {
-                                        bridgeCtrl.statusMessage = "Bridge in progress";
-                                        bridgeCtrl.isSuccessStatus = true;
-                                    }
+                                    if (bridge)
+                                        bridge.toastRequested("Bridge in progress", "info");
                                 } else if (bridgeCard.canBridge) {
                                     if (bridgeCtrl) {
                                         bridgeCtrl.depositToLez();
@@ -297,19 +290,6 @@ Item {
                     }
                 }
             }
-        }
-
-        // Status Feedback Readout
-        Text {
-            visible: !!(bridgeCtrl && bridgeCtrl.statusMessage.length > 0)
-            Layout.fillWidth: true
-            text: bridgeCtrl ? bridgeCtrl.statusMessage : ""
-            color: (bridgeCtrl && bridgeCtrl.isSuccessStatus) ? theme.statusSuccess : theme.accentOrange
-            font.family: theme.fontFamily
-            font.pixelSize: theme.fontSizeSmall
-            wrapMode: Text.WordWrap
-            maximumLineCount: 2
-            elide: Text.ElideRight
         }
     }
 }

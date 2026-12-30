@@ -17,9 +17,6 @@ Item {
     implicitWidth: 420
     implicitHeight: transferSectionCol.implicitHeight
 
-    property string feedbackMessage: ""
-    property bool isSuccessFeedback: false
-
     Theme {
         id: theme
     }
@@ -36,22 +33,12 @@ Item {
         return msg.length > 0 ? msg : "Execution failed";
     }
 
-    Timer {
-        id: feedbackDismissTimer
-        interval: 4000
-        repeat: false
-        onTriggered: {
-            transferCard.feedbackMessage = "";
-        }
-    }
-
     Connections {
         target: transferCtrl
         function onTransferSuccess(txHash, amount, destination) {
-            transferCard.isSuccessFeedback = true;
             var shortHash = txHash.length > 20 ? txHash.substring(0, 10) + "..." + txHash.substring(txHash.length - 8) : txHash;
-            transferCard.feedbackMessage = "Transfer submitted: " + shortHash;
-            feedbackDismissTimer.restart();
+            if (bridge)
+                bridge.toastRequested("Transfer submitted: " + shortHash, "success");
             if (transferCard.ledgerViewRef && transferCtrl) {
                 var isPriv = transferCtrl.transferMode === "pub_to_priv" || transferCtrl.transferMode === "priv_to_priv";
                 var modeLabel = isPriv ? "Shield" : (transferCtrl.transferMode === "priv_to_pub" ? "Unshield" : "Public");
@@ -95,9 +82,8 @@ Item {
             }
         }
         function onTransferFailed(reason) {
-            transferCard.isSuccessFeedback = false;
-            transferCard.feedbackMessage = "Transfer failed: " + transferCard.formatConciseError(reason);
-            feedbackDismissTimer.restart();
+            if (bridge)
+                bridge.toastRequested("Transfer failed: " + transferCard.formatConciseError(reason), "error");
         }
         function onRequestUnlock() {
             transferCard.openUnlockModal();
@@ -167,50 +153,9 @@ Item {
                                 }
                             }
                         }
-
-                        // Real-Time LNS / Account Validation Status
-                        RowLayout {
-                            visible: transferCtrl && transferCtrl.lnsStatus !== "idle" && (transferCtrl.lnsStatus !== "resolved" || transferCtrl.lnsMessage.length > 0)
-                            spacing: 6
-
-                            Text {
-                                text: {
-                                    if (!transferCtrl)
-                                        return "";
-                                    if (transferCtrl.lnsStatus === "resolving")
-                                        return transferCtrl.destinationInput.endsWith(".lez") ? "RESOLVING LNS..." : "RESOLVING ADDRESS...";
-                                    if (transferCtrl.lnsStatus === "resolved")
-                                        return "RESOLVED";
-                                    if (transferCtrl.lnsStatus === "invalid")
-                                        return transferCtrl.destinationInput.endsWith(".lez") ? "INVALID DOMAIN" : "INVALID ADDRESS";
-                                    return "";
-                                }
-                                color: {
-                                    if (!transferCtrl)
-                                        return theme.textMuted;
-                                    if (transferCtrl.lnsStatus === "resolving")
-                                        return theme.accentOrange;
-                                    if (transferCtrl.lnsStatus === "resolved")
-                                        return theme.statusSuccess;
-                                    return theme.statusDanger;
-                                }
-                                font.family: theme.fontFamily
-                                font.pixelSize: theme.fontSizeTiny
-                                font.weight: Font.Bold
-                            }
-
-                            Text {
-                                text: transferCtrl ? transferCtrl.lnsMessage : ""
-                                color: transferCtrl && transferCtrl.lnsStatus === "invalid" ? theme.statusDanger : theme.textSecondary
-                                font.family: theme.fontMono
-                                font.pixelSize: theme.fontSizeSmall
-                                elide: Text.ElideRight
-                                Layout.fillWidth: true
-                            }
-                        }
                     }
 
-                    // Route Indicator
+                    // Route Indicator + Inline LNS / Address Validation Slot (fixed row height, zero layout shift)
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 5
@@ -245,6 +190,47 @@ Item {
                             font.family: theme.fontFamily
                             font.pixelSize: theme.fontSizeTiny
                             font.weight: Font.Bold
+                        }
+
+                        Item {
+                            Layout.fillWidth: true
+                        }
+
+                        Text {
+                            visible: transferCtrl && transferCtrl.lnsStatus !== "idle" && (transferCtrl.lnsStatus !== "resolved" || transferCtrl.lnsMessage.length > 0)
+                            text: {
+                                if (!transferCtrl)
+                                    return "";
+                                if (transferCtrl.lnsStatus === "resolving")
+                                    return transferCtrl.destinationInput.endsWith(".lez") ? "RESOLVING LNS..." : "RESOLVING...";
+                                if (transferCtrl.lnsStatus === "resolved")
+                                    return "RESOLVED";
+                                if (transferCtrl.lnsStatus === "invalid")
+                                    return transferCtrl.destinationInput.endsWith(".lez") ? "INVALID DOMAIN" : "INVALID ADDRESS";
+                                return "";
+                            }
+                            color: {
+                                if (!transferCtrl)
+                                    return theme.textMuted;
+                                if (transferCtrl.lnsStatus === "resolving")
+                                    return theme.accentOrange;
+                                if (transferCtrl.lnsStatus === "resolved")
+                                    return theme.statusSuccess;
+                                return theme.statusDanger;
+                            }
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fontSizeTiny
+                            font.weight: Font.Bold
+                        }
+
+                        Text {
+                            visible: transferCtrl && transferCtrl.lnsStatus !== "idle" && transferCtrl.lnsMessage.length > 0
+                            Layout.maximumWidth: 160
+                            text: transferCtrl ? transferCtrl.lnsMessage : ""
+                            color: transferCtrl && transferCtrl.lnsStatus === "invalid" ? theme.statusDanger : theme.textSecondary
+                            font.family: theme.fontMono
+                            font.pixelSize: theme.fontSizeTiny
+                            elide: Text.ElideRight
                         }
                     }
 
@@ -465,7 +451,6 @@ Item {
                                 cursorShape: sendBtn.isBusy ? Qt.BusyCursor : Qt.PointingHandCursor
                                 onClicked: {
                                     if (!sendBtn.isBusy && transferCtrl) {
-                                        transferCard.feedbackMessage = "";
                                         logosGlobe.triggerSendSpin();
                                         transferCtrl.submitTransfer();
                                     }
@@ -518,17 +503,6 @@ Item {
                                 onClicked: transferCard.openReceiveModal()
                             }
                         }
-                    }
-
-                    // Status / Feedback Banner
-                    Text {
-                        visible: transferCard.feedbackMessage.length > 0
-                        text: transferCard.feedbackMessage
-                        color: transferCard.isSuccessFeedback ? theme.statusSuccess : theme.statusDanger
-                        font.family: theme.fontFamily
-                        font.pixelSize: theme.fontSizeSmall
-                        wrapMode: Text.WordWrap
-                        Layout.fillWidth: true
                     }
                 }
 

@@ -19,6 +19,15 @@ Item {
         id: theme
     }
 
+    Connections {
+        target: overviewCard.nftStore
+        function onLastErrorChanged() {
+            if (overviewCard.nftStore && overviewCard.nftStore.bridge && overviewCard.nftStore.lastError && overviewCard.nftStore.lastError.length > 0) {
+                overviewCard.nftStore.bridge.toastRequested(overviewCard.nftStore.lastError, "error");
+            }
+        }
+    }
+
     ColumnLayout {
         id: overviewBody
         anchors.left: parent.left
@@ -313,26 +322,6 @@ Item {
                         font.bold: true
                     }
                 }
-            }
-        }
-
-        // Error banner (non-fatal)
-        Rectangle {
-            visible: overviewCard.nftStore && overviewCard.nftStore.lastError.length > 0
-            Layout.fillWidth: true
-            implicitHeight: errText.implicitHeight + 14
-            radius: theme.radiusSmall
-            color: Qt.rgba(theme.statusDanger.r, theme.statusDanger.g, theme.statusDanger.b, 0.14)
-
-            Text {
-                id: errText
-                anchors.fill: parent
-                anchors.margins: 8
-                text: overviewCard.nftStore ? overviewCard.nftStore.lastError : ""
-                color: theme.statusDanger
-                font.family: theme.fontFamily
-                font.pixelSize: theme.fontSizeSmall
-                wrapMode: Text.WordWrap
             }
         }
 
