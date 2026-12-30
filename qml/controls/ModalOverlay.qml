@@ -106,13 +106,34 @@ Item {
                     }
                 }
 
-                Button {
+                Item {
                     Layout.alignment: Qt.AlignTop
                     visible: overlay.dismissible
-                    text: "✖"
-                    isCompact: true
-                    isPrimary: false
-                    onClicked: overlay.close()
+                    Layout.preferredWidth: 28
+                    Layout.preferredHeight: 28
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "✕"
+                        color: closeMouse.containsMouse ? theme.textSecondary : theme.textPrimary
+                        font.family: theme.fontFamily
+                        font.pixelSize: 16
+                        font.weight: Font.Medium
+
+                        Behavior on color {
+                            ColorAnimation {
+                                duration: 100
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        id: closeMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: overlay.close()
+                    }
                 }
             }
 

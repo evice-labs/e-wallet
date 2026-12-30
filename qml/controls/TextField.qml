@@ -11,6 +11,7 @@ Rectangle {
     property string label: ""
     property int echoMode: TextInput.Normal
     property bool readOnly: false
+    property bool useSurfaceFill: false
     property alias validator: input.validator
     signal accepted
     signal textEdited
@@ -19,7 +20,7 @@ Rectangle {
     implicitHeight: control.label.length > 0 ? 58 : 36
 
     radius: theme.radiusSmall
-    color: theme.bgInsetTrough
+    color: control.useSurfaceFill ? theme.bgInputFrameless : theme.bgInsetTrough
     border.color: input.activeFocus ? theme.borderActive : "transparent"
     border.width: input.activeFocus ? 1.5 : 0
 
