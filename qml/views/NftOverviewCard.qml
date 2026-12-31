@@ -9,7 +9,7 @@ Item {
     required property var nftStore
     required property var accountStore
 
-    signal openNftSetup
+    signal openNftSetup(string initialTab)
     signal openNftProof(string collectionId, string programId)
 
     implicitWidth: 640
@@ -113,8 +113,7 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            overviewCard.nftStore.scopeFilter = "active";
-                            overviewCard.nftStore.refreshCollections();
+                            overviewCard.nftStore.setScopeFilter("active");
                         }
                     }
                 }
@@ -149,11 +148,17 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
-                            overviewCard.nftStore.scopeFilter = "all";
-                            overviewCard.nftStore.refreshCollections();
+                            overviewCard.nftStore.setScopeFilter("all");
                         }
                     }
                 }
+            }
+
+            Button {
+                text: "Claim NFT"
+                isFlat: true
+                isCompact: true
+                onClicked: overviewCard.openNftSetup("claim")
             }
 
             Button {
@@ -167,7 +172,7 @@ Item {
                 text: "+ Manage"
                 isFlat: true
                 isCompact: true
-                onClicked: overviewCard.openNftSetup()
+                onClicked: overviewCard.openNftSetup("init")
             }
 
             // Refresh Icon Button
@@ -320,79 +325,6 @@ Item {
                         font.family: theme.fontFamily
                         font.pixelSize: 28
                         font.bold: true
-                    }
-                }
-            }
-        }
-
-        // Collection Filter Pills
-        Flow {
-            Layout.fillWidth: true
-            spacing: 8
-            visible: overviewCard.nftStore && overviewCard.nftStore.collections && overviewCard.nftStore.collections.length > 0
-
-            Rectangle {
-                height: 30
-                width: allColLabel.implicitWidth + 20
-                radius: theme.radiusSmall
-                color: (overviewCard.nftStore.selectedCollectionId === "") ? theme.borderActive : theme.bgSurface
-
-                Text {
-                    id: allColLabel
-                    anchors.centerIn: parent
-                    text: "All Collections (" + (overviewCard.nftStore.nfts ? overviewCard.nftStore.nfts.length : 0) + ")"
-                    color: theme.textPrimary
-                    font.family: theme.fontFamily
-                    font.pixelSize: theme.fontSizeSmall
-                    font.weight: Font.DemiBold
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: overviewCard.nftStore.selectedCollectionId = ""
-                }
-            }
-
-            Repeater {
-                model: overviewCard.nftStore ? overviewCard.nftStore.collections : []
-                delegate: Rectangle {
-                    id: colPill
-                    readonly property var metaInfo: overviewCard.nftStore.metadataStatusInfo(modelData.metadata_status)
-                    readonly property bool isSelected: overviewCard.nftStore.selectedCollectionId === modelData.definition_id
-                    height: 30
-                    width: pillRow.implicitWidth + 20
-                    radius: theme.radiusSmall
-                    color: isSelected ? theme.borderActive : theme.bgSurface
-                    border.width: colPill.metaInfo.isHealthy ? 0 : 1
-                    border.color: colPill.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange
-
-                    Row {
-                        id: pillRow
-                        anchors.centerIn: parent
-                        spacing: 6
-
-                        Rectangle {
-                            width: 6
-                            height: 6
-                            radius: 3
-                            anchors.verticalCenter: parent.verticalCenter
-                            color: colPill.metaInfo.isHealthy ? theme.statusSuccess : (colPill.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange)
-                        }
-
-                        Text {
-                            text: modelData.name + " (" + modelData.owned_count + ")"
-                            color: theme.textPrimary
-                            font.family: theme.fontFamily
-                            font.pixelSize: theme.fontSizeSmall
-                            font.weight: isSelected ? Font.Bold : Font.Medium
-                        }
-                    }
-
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: overviewCard.nftStore.selectedCollectionId = isSelected ? "" : modelData.definition_id
                     }
                 }
             }

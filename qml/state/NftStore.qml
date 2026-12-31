@@ -11,9 +11,13 @@ Item {
     property var nfts: []
     property var pendingCredits: []
     property var nftPrograms: []
-    property string scopeFilter: "active" // "active" | "all"
+    property var mintCollections: []
+    property bool isLoadingMintCollections: false
+    property var copyInfoByKey: ({})
+    property string scopeFilter: "all" // "active" | "all"
     property string selectedCollectionId: ""
     property bool isLoading: false
+    property bool isSwitchingScope: false
     property bool isClaiming: false
     property bool isSubmitting: false
     property bool isGeneratingProof: false
@@ -21,6 +25,20 @@ Item {
     property var lastGeneratedProof: null
     property var lastVerificationOutcome: null
     property string lastError: ""
+
+    onLastErrorChanged: {
+        if (lastError.length > 0)
+            lastErrorTimer.restart();
+        else
+            lastErrorTimer.stop();
+    }
+
+    Timer {
+        id: lastErrorTimer
+        interval: 4000
+        repeat: false
+        onTriggered: nftStore.lastError = ""
+    }
 
     // Logos Storage & Privacy-First NFT Media State
     property bool centralizedMediaEnabled: true
@@ -37,6 +55,7 @@ Item {
     signal mediaPolicyUpdated
     signal nftTransferSuccess(string txHash, string detail, string destination, string routeStr)
     signal nftInitSuccess(string txHash, string accountId, string definitionId)
+    signal nftClaimSuccess(string txHash, string collectionName, string holdingAccountId, string payerAccountId, string definitionId)
 
     Connections {
         target: bridge
@@ -47,6 +66,8 @@ Item {
                 nftStore.collections = [];
                 nftStore.nfts = [];
                 nftStore.pendingCredits = [];
+                nftStore.mintCollections = [];
+                nftStore.copyInfoByKey = ({});
                 nftStore.selectedCollectionId = "";
                 nftStore.resolvedMediaByKey = ({});
                 nftStore._resolvingMediaKeys = ({});
@@ -54,6 +75,7 @@ Item {
                 nftStore.lastVerificationOutcome = null;
                 nftStore.isGeneratingProof = false;
                 nftStore.isVerifyingProof = false;
+                nftStore.isSwitchingScope = false;
                 nftStore.lastError = "";
             }
         }
@@ -63,6 +85,7 @@ Item {
         target: accountStore
         function onActiveAccountChanged() {
             if (nftStore.scopeFilter === "active" && bridge && bridge.isInitialized && !bridge.isLocked) {
+                nftStore.isSwitchingScope = true;
                 nftStore.refreshCollections();
             }
         }
@@ -305,11 +328,43 @@ Item {
         });
     }
 
-    function _finishAssetViaStorageModule(itemKey, metadataRes, isPriv, standardStr, callback) {
-        if (!nftStore.storageBridge || !metadataRes || metadataRes.image_status !== "requires_storage_module" || !metadataRes.image_cid || !metadataRes.image_staging_path) {
+    function _finishBackAssetViaStorageModule(itemKey, metadataRes, isPriv, standardStr, callback) {
+        if (!nftStore.storageBridge || !metadataRes || metadataRes.back_image_status !== "requires_storage_module" || !metadataRes.back_image_cid || !metadataRes.back_image_staging_path) {
             _storeResolvedMedia(itemKey, metadataRes);
             if (callback)
                 callback(metadataRes);
+            return;
+        }
+        nftStore.storageBridge.downloadCidToPath(metadataRes.back_image_cid, metadataRes.back_image_staging_path, nftStore.maxMediaBytes, isPriv, function (dlBack) {
+            if (!dlBack || !dlBack.ok) {
+                var mergedBackErr = Object.assign({}, metadataRes);
+                mergedBackErr.back_image_status = (dlBack && dlBack.status) ? String(dlBack.status) : "requires_storage_module";
+                _storeResolvedMedia(itemKey, mergedBackErr);
+                if (callback)
+                    callback(mergedBackErr);
+                return;
+            }
+            bridge.invoke("ingestNftMediaFile", [metadataRes.back_image_uri || ("logos://" + metadataRes.back_image_cid), "asset", metadataRes.back_image_staging_path, dlBack.mime_type || "", standardStr, isPriv], function (ingBack) {
+                var merged = Object.assign({}, metadataRes);
+                if (ingBack && ingBack.ok) {
+                    merged.back_image_status = "resolved";
+                    merged.back_image_local_path = ingBack.local_path ? String(ingBack.local_path) : "";
+                    merged.back_image_preview = ingBack.preview || null;
+                    merged.back_image_mime_type = ingBack.mime_type ? String(ingBack.mime_type) : "";
+                    merged.back_image_size_bytes = Number(ingBack.size_bytes || 0);
+                } else {
+                    merged.back_image_status = "fetch_failed";
+                }
+                _storeResolvedMedia(itemKey, merged);
+                if (callback)
+                    callback(merged);
+            });
+        });
+    }
+
+    function _finishAssetViaStorageModule(itemKey, metadataRes, isPriv, standardStr, callback) {
+        if (!nftStore.storageBridge || !metadataRes || metadataRes.image_status !== "requires_storage_module" || !metadataRes.image_cid || !metadataRes.image_staging_path) {
+            _finishBackAssetViaStorageModule(itemKey, metadataRes, isPriv, standardStr, callback);
             return;
         }
         nftStore.storageBridge.downloadCidToPath(metadataRes.image_cid, metadataRes.image_staging_path, nftStore.maxMediaBytes, isPriv, function (dlAsset) {
@@ -318,9 +373,7 @@ Item {
                 mergedErr.image_status = (dlAsset && dlAsset.status) ? String(dlAsset.status) : "requires_storage_module";
                 if (dlAsset && dlAsset.error)
                     mergedErr.error = String(dlAsset.error);
-                _storeResolvedMedia(itemKey, mergedErr);
-                if (callback)
-                    callback(mergedErr);
+                _finishBackAssetViaStorageModule(itemKey, mergedErr, isPriv, standardStr, callback);
                 return;
             }
             bridge.invoke("ingestNftMediaFile", [metadataRes.image_uri || ("logos://" + metadataRes.image_cid), "asset", metadataRes.image_staging_path, dlAsset.mime_type || "", standardStr, isPriv], function (ingAsset) {
@@ -328,15 +381,14 @@ Item {
                 if (ingAsset && ingAsset.ok) {
                     merged.image_status = "resolved";
                     merged.image_local_path = ingAsset.local_path ? String(ingAsset.local_path) : "";
+                    merged.image_preview = ingAsset.preview || null;
                     merged.image_mime_type = ingAsset.mime_type ? String(ingAsset.mime_type) : "";
                     merged.image_size_bytes = Number(ingAsset.size_bytes || 0);
                 } else {
                     merged.image_status = "fetch_failed";
                     merged.error = (ingAsset && ingAsset.error) ? String(ingAsset.error) : "Failed ingesting staged artwork";
                 }
-                _storeResolvedMedia(itemKey, merged);
-                if (callback)
-                    callback(merged);
+                _finishBackAssetViaStorageModule(itemKey, merged, isPriv, standardStr, callback);
             });
         });
     }
@@ -408,8 +460,15 @@ Item {
                             image_uri: ingMeta.image_uri || "",
                             image_status: ingMeta.image_status || "",
                             image_local_path: ingMeta.image_local_path || "",
+                            image_preview: ingMeta.image_preview || null,
                             image_cid: ingMeta.image_cid || "",
                             image_staging_path: ingMeta.image_staging_path || "",
+                            back_image_uri: ingMeta.back_image_uri || "",
+                            back_image_status: ingMeta.back_image_status || "",
+                            back_image_local_path: ingMeta.back_image_local_path || "",
+                            back_image_preview: ingMeta.back_image_preview || null,
+                            back_image_cid: ingMeta.back_image_cid || "",
+                            back_image_staging_path: ingMeta.back_image_staging_path || "",
                             disclosure: res.disclosure || nftStore.mediaDisclosureText
                         };
                         delete _resolvingMediaKeys[key];
@@ -418,7 +477,7 @@ Item {
                 });
                 return;
             }
-            if ((res.status === "resolved" || res.status === "cached") && res.image_status === "requires_storage_module") {
+            if ((res.status === "resolved" || res.status === "cached") && (res.image_status === "requires_storage_module" || res.back_image_status === "requires_storage_module")) {
                 delete _resolvingMediaKeys[key];
                 _finishAssetViaStorageModule(key, res, isPriv, standardStr, callback);
                 return;
@@ -446,13 +505,25 @@ Item {
         });
     }
 
-    function refreshCollections() {
-        if (!bridge || !bridge.isInitialized || bridge.isLocked)
+    function setScopeFilter(nextScope) {
+        var target = (nextScope === "active") ? "active" : "all";
+        if (target === nftStore.scopeFilter)
             return;
+        nftStore.scopeFilter = target;
+        nftStore.isSwitchingScope = true;
+        nftStore.refreshCollections();
+    }
+
+    function refreshCollections() {
+        if (!bridge || !bridge.isInitialized || bridge.isLocked) {
+            nftStore.isSwitchingScope = false;
+            return;
+        }
         nftStore.isLoading = true;
         var filterId = _activeFilterId();
         bridge.invoke("listNftCollections", [filterId], function (res) {
             nftStore.isLoading = false;
+            nftStore.isSwitchingScope = false;
             if (res && res.ok && Array.isArray(res.collections)) {
                 nftStore.collections = res.collections;
                 var flat = [];
@@ -733,5 +804,165 @@ Item {
             if (callback)
                 callback(res);
         });
+    }
+
+    function copyKeyForItem(item) {
+        if (!item)
+            return "";
+        return String(item.holding_account_id || "") + "::" + String(item.definition_id || "");
+    }
+
+    function getCopyInfo(item) {
+        var key = copyKeyForItem(item);
+        return key ? (copyInfoByKey[key] || null) : null;
+    }
+
+    function refreshMintCollections(callback) {
+        if (!bridge || !bridge.isInitialized || bridge.isLocked)
+            return;
+        nftStore.isLoadingMintCollections = true;
+        bridge.invoke("listKnownMintCollections", [], function (res) {
+            nftStore.isLoadingMintCollections = false;
+            if (res && res.ok && Array.isArray(res.collections)) {
+                nftStore.mintCollections = res.collections;
+            }
+            if (callback)
+                callback(res);
+        });
+    }
+
+    function inspectMintCollection(configOrDefId, callback) {
+        if (!bridge)
+            return;
+        var target = String(configOrDefId || "").trim();
+        bridge.invoke("inspectMintCollection", [target], function (res) {
+            if (callback)
+                callback(res);
+        });
+    }
+
+    function fetchMintedCopyInfo(item, callback) {
+        if (!bridge || !item || !item.holding_account_id || !item.definition_id) {
+            if (callback)
+                callback(null);
+            return;
+        }
+        var key = copyKeyForItem(item);
+        bridge.invoke("getMintedCopyInfo", [String(item.holding_account_id), String(item.definition_id), ""], function (res) {
+            var info = (res && res.ok && res.copy_info) ? res.copy_info : null;
+            if (info) {
+                var nextMap = Object.assign({}, nftStore.copyInfoByKey);
+                nextMap[key] = info;
+                nftStore.copyInfoByKey = nextMap;
+                if (info.preferred_picture_uri) {
+                    var isPriv = item.privacy === "private";
+                    var mKey = mediaKeyForItem(item);
+                    bridge.invoke("resolveNftMetadata", [String(info.preferred_picture_uri), "simple", isPriv], function (picRes) {
+                        if (picRes && picRes.ok && (picRes.image_preview || picRes.image_local_path)) {
+                            _storeResolvedMedia(mKey, picRes);
+                        }
+                    });
+                }
+            }
+            if (callback)
+                callback(info);
+        });
+    }
+
+    Timer {
+        id: claimConfirmRefreshTimer
+        interval: 2000
+        repeat: false
+        property string pendingTxHash: ""
+        property int attempts: 0
+        onTriggered: {
+            if (!pendingTxHash || !bridge)
+                return;
+            var txHash = pendingTxHash;
+            attempts++;
+            bridge.invoke("getTransactionStatus", [txHash], function (stRes) {
+                var status = (stRes && stRes.ok && stRes.status) ? String(stRes.status).toLowerCase() : "";
+                if (status === "confirmed" || status === "finalized" || status === "applied" || status === "failed" || status === "reverted" || attempts >= 20) {
+                    claimConfirmRefreshTimer.pendingTxHash = "";
+                    claimConfirmRefreshTimer.attempts = 0;
+                    nftStore.refreshCollections();
+                    nftStore.refreshPendingCredits();
+                    if (accountStore)
+                        accountStore.refreshAccounts();
+                } else {
+                    claimConfirmRefreshTimer.restart();
+                }
+            });
+        }
+    }
+
+    function _watchClaimConfirmation(txHash) {
+        if (!txHash)
+            return;
+        claimConfirmRefreshTimer.pendingTxHash = String(txHash);
+        claimConfirmRefreshTimer.attempts = 0;
+        claimConfirmRefreshTimer.restart();
+    }
+
+    function claimMintedNft(configId, collectionName, payerAccountId, holdingAccountId, promptStr, callback) {
+        if (!bridge || nftStore.isSubmitting)
+            return;
+        nftStore.isSubmitting = true;
+        var cleanCfg = String(configId || "").trim();
+        var cleanColName = String(collectionName || "").trim();
+        var cleanPayer = String(payerAccountId || "").replace(/^public\//i, "").replace(/^private\//i, "").trim();
+        var cleanHolding = String(holdingAccountId || "").replace(/^public\//i, "").replace(/^private\//i, "").trim();
+        var cleanPrompt = String(promptStr || "").trim();
+
+        _withSessionAndPropose(cleanPayer, function (sessId, requestRetry) {
+            if (typeof sessId === "object" && sessId.ok === false) {
+                nftStore.isSubmitting = false;
+                if (callback)
+                    callback(sessId);
+                return;
+            }
+            function sendClaimProposal() {
+                bridge.invoke("claimMintedNft", [sessId, cleanCfg, cleanPayer, cleanHolding, cleanPrompt], function (res) {
+                    if (res && res.error && String(res.error).toLowerCase().indexOf("session") !== -1) {
+                        requestRetry(true);
+                        return;
+                    }
+                    if (!res || !res.ok || !res.request_id) {
+                        nftStore.isSubmitting = false;
+                        if (callback)
+                            callback(res || {
+                                ok: false,
+                                error: "NFT claim proposal failed"
+                            });
+                        return;
+                    }
+                    var reqId = res.request_id;
+                    var claimedHolding = res.holding_account_id ? String(res.holding_account_id) : cleanHolding;
+                    var claimedDef = res.definition_id ? String(res.definition_id) : cleanCfg;
+                    var autoCreated = !!res.auto_created_holding;
+                    bridge.invoke("submitApprovalDecision", [reqId, 1], function () {
+                        _pollRequestCompletion(reqId, false, function (doneRes) {
+                            if (doneRes && doneRes.ok && doneRes.tx_hash) {
+                                if (autoCreated)
+                                    nftStore.scopeFilter = "all";
+                                nftStore.nftClaimSuccess(doneRes.tx_hash, cleanColName || nftStore.shortId(claimedDef), claimedHolding, cleanPayer, claimedDef);
+                                nftStore._watchClaimConfirmation(doneRes.tx_hash);
+                                if (bridge)
+                                    bridge.toastRequested("NFT claim submitted (" + nftStore.shortId(doneRes.tx_hash) + ")", "success");
+                            }
+                            if (callback)
+                                callback(doneRes);
+                        });
+                    });
+                });
+            }
+            if (cleanHolding.length > 0 && cleanHolding !== cleanPayer) {
+                bridge.invoke("grantAccountAccess", [sessId, cleanHolding, "propose"], function () {
+                    sendClaimProposal();
+                });
+            } else {
+                sendClaimProposal();
+            }
+        }, false);
     }
 }
