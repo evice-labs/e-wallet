@@ -17,6 +17,20 @@ ModalOverlay {
     property string errorMessage: ""
     property string statusMessage: ""
     property string copyStatus: ""
+
+    onErrorMessageChanged: {
+        if (errorMessage.length > 0)
+            errorMessageTimer.restart();
+        else
+            errorMessageTimer.stop();
+    }
+
+    Timer {
+        id: errorMessageTimer
+        interval: 4000
+        repeat: false
+        onTriggered: modal.errorMessage = ""
+    }
     property bool showAdvanced: false
     property var memberKeyResult: null
     property var generatedProof: null
@@ -869,7 +883,6 @@ ModalOverlay {
                 text: "Derive Member Key"
                 isFlat: true
                 isCompact: true
-                customHeight: 34
                 onClicked: modal.inspectMemberKey()
             }
 
@@ -886,7 +899,6 @@ ModalOverlay {
                 isPrimary: true
                 isFlat: true
                 isCompact: true
-                customHeight: 34
                 enabled: modal.activeTab === "generate" ? !(modal.nftStore && modal.nftStore.isGeneratingProof) : !(modal.nftStore && modal.nftStore.isVerifyingProof)
                 onClicked: {
                     if (modal.activeTab === "generate")

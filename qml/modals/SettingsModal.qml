@@ -40,6 +40,58 @@ ModalOverlay {
     property string mediaPolicyStatus: ""
     property string mediaPolicyError: ""
 
+    onMediaPolicyStatusChanged: {
+        if (modal.mediaPolicyStatus.length > 0)
+            mediaPolicyStatusTimer.restart();
+    }
+
+    onMediaPolicyErrorChanged: {
+        if (modal.mediaPolicyError.length > 0)
+            mediaPolicyStatusTimer.restart();
+    }
+
+    onPasswordChangeErrorChanged: {
+        if (modal.passwordChangeError.length > 0)
+            passwordChangeErrorTimer.restart();
+        else
+            passwordChangeErrorTimer.stop();
+    }
+
+    onPasswordChangeSuccessChanged: {
+        if (modal.passwordChangeSuccess.length > 0)
+            passwordChangeSuccessTimer.restart();
+        else
+            passwordChangeSuccessTimer.stop();
+    }
+
+    onDeleteErrorChanged: {
+        if (modal.deleteError.length > 0)
+            deleteErrorTimer.restart();
+        else
+            deleteErrorTimer.stop();
+    }
+
+    Timer {
+        id: passwordChangeErrorTimer
+        interval: 4000
+        repeat: false
+        onTriggered: modal.passwordChangeError = ""
+    }
+
+    Timer {
+        id: passwordChangeSuccessTimer
+        interval: 4000
+        repeat: false
+        onTriggered: modal.passwordChangeSuccess = ""
+    }
+
+    Timer {
+        id: deleteErrorTimer
+        interval: 4000
+        repeat: false
+        onTriggered: modal.deleteError = ""
+    }
+
     onVisibleChanged: {
         if (visible) {
             refreshSessions(true);
@@ -93,6 +145,16 @@ ModalOverlay {
             modal.isChangingPassword = false;
             modal.passwordChangeSuccess = "";
             modal.passwordChangeError = "";
+        }
+    }
+
+    Timer {
+        id: mediaPolicyStatusTimer
+        interval: 4000
+        repeat: false
+        onTriggered: {
+            modal.mediaPolicyStatus = "";
+            modal.mediaPolicyError = "";
         }
     }
 
@@ -318,7 +380,6 @@ ModalOverlay {
                                 isPrimary: modal.copyStatus.length > 0
                                 isFlat: true
                                 customWidth: 90
-                                customHeight: 36
                                 Layout.preferredWidth: 90
                                 Layout.minimumWidth: 90
                                 Layout.maximumWidth: 90
@@ -386,7 +447,6 @@ ModalOverlay {
                                     isPrimary: modal.receiveKeyCopyStatus.length > 0
                                     isFlat: true
                                     customWidth: 90
-                                    customHeight: 36
                                     Layout.preferredWidth: 90
                                     Layout.minimumWidth: 90
                                     Layout.maximumWidth: 90
@@ -422,7 +482,6 @@ ModalOverlay {
                             Button {
                                 text: "Rename"
                                 isCompact: true
-                                customHeight: 26
                                 customWidth: 78
                                 onClicked: {
                                     var curName = modal.accountStore.activeAccountName;
@@ -453,14 +512,12 @@ ModalOverlay {
                                 isCompact: true
                                 isPrimary: true
                                 isFlat: true
-                                customHeight: 28
                                 onClicked: saveRename()
                             }
 
                             Button {
                                 text: "Cancel"
                                 isCompact: true
-                                customHeight: 28
                                 onClicked: {
                                     modal.isEditingName = false;
                                 }
@@ -505,7 +562,6 @@ ModalOverlay {
                             Button {
                                 text: "Change"
                                 isCompact: true
-                                customHeight: 26
                                 customWidth: 78
                                 onClicked: {
                                     modal.passwordChangeError = "";
@@ -584,7 +640,6 @@ ModalOverlay {
                                     isCompact: true
                                     isPrimary: true
                                     isFlat: true
-                                    customHeight: 28
                                     enabled: !modal.isSubmittingPassword
                                     onClicked: submitPasswordChange()
                                 }
@@ -592,7 +647,6 @@ ModalOverlay {
                                 Button {
                                     text: "Cancel"
                                     isCompact: true
-                                    customHeight: 28
                                     enabled: !modal.isSubmittingPassword
                                     onClicked: {
                                         modal.isChangingPassword = false;
@@ -649,7 +703,6 @@ ModalOverlay {
                                     text: "Delete"
                                     isCompact: true
                                     isDestructive: true
-                                    customHeight: 26
                                     customWidth: 78
                                     enabled: modal.accountStore.accounts.length > 1
                                     onClicked: {
@@ -715,7 +768,6 @@ ModalOverlay {
                                             text: "Yes, Delete Account"
                                             isCompact: true
                                             isDestructive: true
-                                            customHeight: 28
                                             onClicked: {
                                                 if (!modal.accountStore.activeAccount)
                                                     return;
@@ -735,7 +787,6 @@ ModalOverlay {
                                         Button {
                                             text: "Cancel"
                                             isCompact: true
-                                            customHeight: 28
                                             onClicked: {
                                                 modal.isConfirmingDelete = false;
                                                 modal.deleteError = "";
@@ -837,7 +888,6 @@ ModalOverlay {
                                             isCompact: true
                                             isDestructive: true
                                             isFlat: true
-                                            customHeight: 24
                                             customWidth: 78
                                             onClicked: modal.revokeDApp(sessionCard.modelData.session_id)
                                         }
@@ -917,7 +967,6 @@ ModalOverlay {
                                             Button {
                                                 text: "Revoke"
                                                 isCompact: true
-                                                customHeight: 24
                                                 customWidth: 64
                                                 onClicked: modal.revokeCapability(sessionCard.modelData.session_id, capRow.modelData.account_id || "", capRow.modelData.kind)
                                             }
@@ -1011,7 +1060,6 @@ ModalOverlay {
                                     isCompact: true
                                     isPrimary: modal.storageCopyStatus.length > 0
                                     isFlat: true
-                                    customHeight: 36
                                     customWidth: 78
                                     onClicked: {
                                         copyHelper.text = modal.bridge.dataDir;
@@ -1419,7 +1467,6 @@ ModalOverlay {
                                     isPrimary: true
                                     isCompact: true
                                     isFlat: true
-                                    customHeight: 36
                                     enabled: !(modal.nftStore && modal.nftStore.isSavingMediaPolicy)
                                     onClicked: {
                                         if (!modal.nftStore)

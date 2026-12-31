@@ -73,7 +73,6 @@ Rectangle {
             isCompact: true
             isPrimary: true
             isFlat: true
-            customHeight: 30
             onClicked: banner.openBackupModal()
         }
     }

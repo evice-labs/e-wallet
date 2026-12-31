@@ -148,7 +148,7 @@ Item {
                         id: miningBtn
                         Layout.alignment: Qt.AlignLeft
                         implicitWidth: miningBtnLbl.implicitWidth + 28
-                        implicitHeight: 32
+                        implicitHeight: 34
                         radius: theme.radiusLarge
                         opacity: 1.0
                         color: {
@@ -248,7 +248,7 @@ Item {
                         id: bridgeBtn
                         Layout.alignment: Qt.AlignLeft
                         implicitWidth: bridgeBtnLbl.implicitWidth + 28
-                        implicitHeight: 32
+                        implicitHeight: 34
                         radius: theme.radiusLarge
                         opacity: 1.0
                         color: bridgeBtnMouse.pressed ? "#0D0D0D" : (bridgeBtnMouse.containsMouse ? theme.bgSurface : theme.bgCanvas)

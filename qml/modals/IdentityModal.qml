@@ -22,6 +22,18 @@ ModalOverlay {
     property string attestationSignature: ""
     property string statusFeedback: ""
 
+    onStatusFeedbackChanged: {
+        if (modal.statusFeedback.length > 0)
+            statusFeedbackTimer.restart();
+    }
+
+    Timer {
+        id: statusFeedbackTimer
+        interval: 4000
+        repeat: false
+        onTriggered: modal.statusFeedback = ""
+    }
+
     Theme {
         id: theme
     }
