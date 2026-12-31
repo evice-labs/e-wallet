@@ -10,5 +10,6 @@ SeedBackupBanner 1.0 SeedBackupBanner.qml
 InfoSections 1.0 InfoSections.qml
 NftGalleryView 1.0 NftGalleryView.qml
 DashboardHeader 1.0 DashboardHeader.qml
+DashboardWorkspace 1.0 DashboardWorkspace.qml
 LogosGlobe 1.0 LogosGlobe.qml
 NftOverviewCard 1.0 NftOverviewCard.qml

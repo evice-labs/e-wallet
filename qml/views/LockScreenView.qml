@@ -16,6 +16,20 @@ Rectangle {
     property string errorMessage: ""
     property bool isUnlocking: false
 
+    onErrorMessageChanged: {
+        if (errorMessage.length > 0)
+            errorMessageTimer.restart();
+        else
+            errorMessageTimer.stop();
+    }
+
+    Timer {
+        id: errorMessageTimer
+        interval: 4000
+        repeat: false
+        onTriggered: lockScreen.errorMessage = ""
+    }
+
     Theme {
         id: theme
     }
@@ -28,12 +42,15 @@ Rectangle {
             anchors.centerIn: parent
             width: Math.min(parent.width - 40, 760)
             height: Math.max(lockLeftCol.implicitHeight + theme.spacingXlarge * 2, 360)
-            radius: theme.radiusCard
-            color: theme.bgSurface
+            radius: 12
+            color: theme.bgCanvas
+            border.color: theme.borderSubtle
+            border.width: 1
             clip: true
 
             RowLayout {
                 anchors.fill: parent
+                anchors.margins: 1
                 spacing: 0
 
                 Item {
@@ -101,6 +118,7 @@ Rectangle {
                                 TextField {
                                     id: passInput
                                     Layout.fillWidth: true
+                                    useSurfaceFill: true
                                     placeholder: "Enter master passphrase to decrypt..."
                                     echoMode: TextInput.Password
                                     onAccepted: lockScreen.unlock()
