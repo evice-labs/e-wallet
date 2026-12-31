@@ -6,7 +6,7 @@ Rectangle {
 
     required property Flickable flickable
     readonly property bool isScrollable: flickable.contentHeight > flickable.height + 2
-    readonly property bool isInteracting: flickable.moving || flickable.dragging || trackMouse.containsMouse || trackMouse.pressed || activityTimer.running
+    readonly property bool isInteracting: scrollTrack.enabled && (flickable.moving || flickable.dragging || trackMouse.containsMouse || trackMouse.pressed || activityTimer.running)
     property real _lastContentY: 0
 
     anchors.right: parent.right
@@ -63,8 +63,8 @@ Rectangle {
     MouseArea {
         id: trackMouse
         anchors.fill: parent
-        hoverEnabled: true
-        enabled: scrollTrack.isScrollable
+        hoverEnabled: scrollTrack.enabled
+        enabled: scrollTrack.enabled && scrollTrack.isScrollable
         preventStealing: true
 
         function updateScroll(y) {
