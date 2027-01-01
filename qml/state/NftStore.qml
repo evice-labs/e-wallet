@@ -14,6 +14,10 @@ Item {
     property var mintCollections: []
     property bool isLoadingMintCollections: false
     property var copyInfoByKey: ({})
+    // Pictures of single copies, by copyKeyForItem. resolvedMediaByKey has one picture per collection.
+    property var copyMediaByKey: ({})
+    property var _copyInfoWaiting: ({})
+    property var _copyInfoAsked: ({})
     property string scopeFilter: "all" // "active" | "all"
     property string selectedCollectionId: ""
     property bool isLoading: false
@@ -68,6 +72,7 @@ Item {
                 nftStore.pendingCredits = [];
                 nftStore.mintCollections = [];
                 nftStore.copyInfoByKey = ({});
+                nftStore._forgetCopyMedia();
                 nftStore.selectedCollectionId = "";
                 nftStore.resolvedMediaByKey = ({});
                 nftStore._resolvingMediaKeys = ({});
@@ -241,7 +246,7 @@ Item {
         var key = mediaKeyForItem(item);
         if (!key)
             return null;
-        return resolvedMediaByKey[key] || null;
+        return copyMediaByKey[copyKeyForItem(item)] || resolvedMediaByKey[key] || null;
     }
 
     function _storeResolvedMedia(key, mediaObj) {
@@ -297,6 +302,7 @@ Item {
                 nftStore.logosStorageApiUrl = String(res.logos_storage_api_url || "");
                 nftStore.resolvedMediaByKey = ({});
                 nftStore._resolvingMediaKeys = ({});
+                nftStore._forgetCopyMedia();
                 nftStore.mediaPolicyUpdated();
                 _resolveVisibleItemsMedia();
             }
@@ -491,7 +497,11 @@ Item {
             return;
         var limit = Math.min(nftStore.nfts.length, 24);
         for (var i = 0; i < limit; i++) {
-            resolveMetadataForItem(nftStore.nfts[i], false, null);
+            var item = nftStore.nfts[i];
+            resolveMetadataForItem(item, false, null);
+            // A private account's copy is only looked up when its details are opened: asking for it names the account.
+            if (item && item.privacy !== "private" && !_copyInfoAsked[copyKeyForItem(item)])
+                fetchMintedCopyInfo(item, null);
         }
     }
 
@@ -812,6 +822,22 @@ Item {
         return String(item.holding_account_id || "") + "::" + String(item.definition_id || "");
     }
 
+    function _forgetCopyMedia() {
+        copyMediaByKey = ({});
+        _copyInfoAsked = ({});
+    }
+
+    function _resolveCopyPicture(item, uri) {
+        var key = copyKeyForItem(item);
+        bridge.invoke("resolveNftMetadata", [String(uri), "simple", item.privacy === "private"], function (picRes) {
+            if (!picRes || !picRes.ok || !(picRes.image_preview || picRes.image_local_path) || !copyInfoByKey[key])
+                return;
+            var next = Object.assign({}, copyMediaByKey);
+            next[key] = picRes;
+            copyMediaByKey = next;
+        });
+    }
+
     function getCopyInfo(item) {
         var key = copyKeyForItem(item);
         return key ? (copyInfoByKey[key] || null) : null;
@@ -848,24 +874,27 @@ Item {
             return;
         }
         var key = copyKeyForItem(item);
+        if (_copyInfoWaiting[key]) {
+            if (callback)
+                _copyInfoWaiting[key].push(callback);
+            return;
+        }
+        _copyInfoWaiting[key] = callback ? [callback] : [];
         bridge.invoke("getMintedCopyInfo", [String(item.holding_account_id), String(item.definition_id), ""], function (res) {
+            var waiting = _copyInfoWaiting[key] || [];
+            _copyInfoWaiting[key] = null;
+            if (res && res.ok)
+                _copyInfoAsked[key] = true;
             var info = (res && res.ok && res.copy_info) ? res.copy_info : null;
             if (info) {
                 var nextMap = Object.assign({}, nftStore.copyInfoByKey);
                 nextMap[key] = info;
                 nftStore.copyInfoByKey = nextMap;
-                if (info.preferred_picture_uri) {
-                    var isPriv = item.privacy === "private";
-                    var mKey = mediaKeyForItem(item);
-                    bridge.invoke("resolveNftMetadata", [String(info.preferred_picture_uri), "simple", isPriv], function (picRes) {
-                        if (picRes && picRes.ok && (picRes.image_preview || picRes.image_local_path)) {
-                            _storeResolvedMedia(mKey, picRes);
-                        }
-                    });
-                }
+                if (info.preferred_picture_uri && !copyMediaByKey[key])
+                    _resolveCopyPicture(item, info.preferred_picture_uri);
             }
-            if (callback)
-                callback(info);
+            for (var i = 0; i < waiting.length; i++)
+                waiting[i](info);
         });
     }
 

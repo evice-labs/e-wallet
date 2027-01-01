@@ -56,9 +56,20 @@ ModalOverlay {
     function refreshMedia() {
         if (!modal.nftItem || !modal.nftStore)
             return;
-        modal.nftStore.resolveMetadataForItem(modal.nftItem, false, function (res) {
-            modal.resolvedMedia = res;
+        var item = modal.nftItem;
+        modal.nftStore.resolveMetadataForItem(item, false, function (res) {
+            if (modal.nftItem === item)
+                modal.resolvedMedia = modal.nftStore.getResolvedMedia(item) || res;
         });
+    }
+
+    // The copy's own picture comes after the collection's.
+    Connections {
+        target: modal.nftStore
+        function onCopyMediaByKeyChanged() {
+            if (modal.nftItem)
+                modal.resolvedMedia = modal.nftStore.getResolvedMedia(modal.nftItem);
+        }
     }
 
     function inspect(item) {
@@ -74,12 +85,8 @@ ModalOverlay {
         refreshMedia();
         if (modal.nftStore) {
             modal.nftStore.fetchMintedCopyInfo(item, function (info) {
-                modal.copyInfo = info;
-                if (info && info.preferred_picture_uri) {
-                    var updated = modal.nftStore.getResolvedMedia(item);
-                    if (updated)
-                        modal.resolvedMedia = updated;
-                }
+                if (modal.nftItem === item)
+                    modal.copyInfo = info;
             });
         }
     }
@@ -355,7 +362,7 @@ ModalOverlay {
                                 }
 
                                 Text {
-                                    visible: !!(modal.copyInfo && modal.copyInfo.is_drawn_from_prompt)
+                                    visible: !!(modal.copyInfo && modal.copyInfo.is_drawn_from_prompt && !modal.copyInfo.preferred_picture_uri)
                                     Layout.fillWidth: true
                                     text: "Artwork is generated dynamically by the collection app from this prompt; showing collection cover above."
                                     color: theme.textMuted
