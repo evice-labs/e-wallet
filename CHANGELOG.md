@@ -2,6 +2,25 @@
 
 All notable changes to the Wallez UI Module are documented in this file.
 
+## [v0.5.1] - 2027-01-02
+
+### Frameless Redesign, NFT Self-Claim, 3D Flip Viewer, Horizontal Slider & Storage Event Fixes
+- **Frameless Dashboard Redesign & Basecamp Canvas Alignment (`qml/views/`, `qml/modals/`, `qml/controls/ToastBanner.qml` — PR #30, #31):**
+  - Redesigned the dashboard around the neutral Basecamp `#171717` canvas with external section titles, subtle outlined cards, animated sapphire Balance hero, solid vivid yellow/orange action cards, flat 2D dot-matrix `LogosGlobe.qml`, `ReceiveModal.qml`, `TokenHoldingsModal.qml`, `DashboardWorkspace.qml`, and `ToastBanner.qml` zero-shift feedback.
+  - Aligned `ModalOverlay.qml`, `OnboardingView.qml`, and `LockScreenView.qml` to `#171717` with `1px` `theme.borderSubtle` outlines and two-level dividers.
+- **NFT Self-Claim, Interactive 3D Flip & RGBA8 Canvas Rendering (`qml/modals/{NftSetupModal,NftDetailModal}.qml`, `qml/controls/{RasterCanvasImage,LoadingSpinner}.qml` — PR #32, #33):**
+  - Added the 3-tab `NftSetupModal.qml` (`Claim` / `Initialize` / `Program`) for **LNS Jef NFT SDK** mint collections (v1–v5) with smart holding slot defaults, interactive 3D Y-axis flip viewer for 2-sided NFTs, sandbox-safe RGBA8 `Canvas` rendering (`RasterCanvasImage.qml`), `LoadingSpinner.qml`, modal scroll lock, uniform `34px` boxed buttons, `4s` auto-dismiss status/error timers, and `NFT Claim` ledger activity tracking.
+  - Adopted per-copy NFT picture lookup (`copyMediaByKey`) keeping **Private/Shielded** accounts detail-only.
+- **Horizontal Holdings Slider & First-Open Repaint (`qml/views/NftGalleryView.qml`, `qml/modals/NftDetailModal.qml` — PR #34):**
+  - Switched `Holdings` to a unified horizontal `Flickable` slider with `‹` / `›` header controls, wheel/`Shift+wheel` support, centered `Active Account` layout, full-height aspect-matched cards, and first-open `Canvas` repaint on a flush full-width modal stage.
+- **Logos Storage Event IPC & Back-Face 3D Flip Fixes (`qml/state/{LogosStorageBridge,NftStore}.qml`, `qml/modals/NftDetailModal.qml` — PR #35):**
+  - Migrated `LogosStorageBridge.qml` to Basecamp's `logos.onModuleEvent` + `onModuleEventReceived` API with subscription arming checks, local `manifests()` fast-path, `45s` waiter timeout sweep, and dead helper removal.
+  - Retried incomplete media resolutions on refresh, extended the claim confirmation watcher (`48 × 2.5s`), pre-initialized the back-face `Canvas` layer for instant 3D flip rendering, and switched the `Flip` button to a flat underlined style.
+- **Per-Copy Cover-Flash Gate (`qml/state/NftStore.qml`, `qml/modals/NftDetailModal.qml` — PR #36, #37):**
+  - Added `awaitsPerCopyPicture(item)` (driven by SDK `NftItemView.has_per_copy_picture`) and reactive `_copyInfoSettled` so public per-copy artwork collections never flash the collection cover grid, keeping the unified `Metadata Ready` placeholder across all NFTs.
+- **Version Bump & Core Pin (`metadata.json`, `flake.lock`):**
+  - Pinned `flake.lock` to `e_wallet_core` `v0.5.1` (`1236908`) and bumped module version from `0.5.0` to `0.5.1`.
+
 ## [v0.5.0] - 2026-12-25
 
 ### Native NFT Workspace, Media Privacy Controls, Unbundled Proof-Only Approvals & Updated Icon
