@@ -15,7 +15,7 @@ Item {
     property real minPageHeight: 280
     readonly property bool isActiveScope: !!(nftStore && nftStore.scopeFilter === "active")
     readonly property bool isBusyLoading: !!(nftStore && (nftStore.isSwitchingScope || (nftStore.isLoading && visibleItems.length === 0)))
-    readonly property real targetCardHeight: Math.max(340, Math.min(isActiveScope ? 500 : 460, galleryCard.minPageHeight - headerRow.implicitHeight - 12 - 32))
+    readonly property real targetCardHeight: Math.max(340, galleryCard.minPageHeight - headerRow.implicitHeight - 12 - 32)
 
     implicitWidth: 640
     implicitHeight: Math.max(minPageHeight, bodyCol.implicitHeight)
@@ -337,6 +337,66 @@ Item {
                     }
                 }
             }
+
+            Row {
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 6
+                visible: galleryFlick.hasOverflow
+
+                Rectangle {
+                    height: 34
+                    width: 34
+                    radius: theme.radiusSmall
+                    opacity: galleryFlick.canScrollLeft ? 1.0 : 0.35
+                    color: (prevSlideMouse.containsMouse && galleryFlick.canScrollLeft) ? theme.borderActive : theme.bgSurface
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "‹"
+                        color: theme.textPrimary
+                        font.family: theme.fontFamily
+                        font.pixelSize: 18
+                    }
+
+                    MouseArea {
+                        id: prevSlideMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: galleryFlick.canScrollLeft ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: {
+                            if (galleryFlick.canScrollLeft)
+                                galleryFlick.slideBy(-galleryFlick.slideStep);
+                        }
+                    }
+                }
+
+                Rectangle {
+                    height: 34
+                    width: 34
+                    radius: theme.radiusSmall
+                    opacity: galleryFlick.canScrollRight ? 1.0 : 0.35
+                    color: (nextSlideMouse.containsMouse && galleryFlick.canScrollRight) ? theme.borderActive : theme.bgSurface
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "›"
+                        color: theme.textPrimary
+                        font.family: theme.fontFamily
+                        font.pixelSize: 18
+                    }
+
+                    MouseArea {
+                        id: nextSlideMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: galleryFlick.canScrollRight ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: {
+                            if (galleryFlick.canScrollRight)
+                                galleryFlick.slideBy(galleryFlick.slideStep);
+                        }
+                    }
+                }
+            }
         }
 
         // Outlined Card Surface
@@ -354,7 +414,7 @@ Item {
                 id: holdingsInnerCol
                 anchors.fill: parent
                 anchors.margins: 16
-                spacing: 14
+                spacing: 0
 
                 // Centered Loading State (prevents stale 1-item flicker during scope switches)
                 ColumnLayout {
@@ -448,57 +508,98 @@ Item {
                     }
                 }
 
-                // Active Account
-                Row {
-                    visible: !galleryCard.isBusyLoading && galleryCard.isActiveScope && galleryCard.visibleItems.length > 0
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.fillHeight: true
-                    spacing: 16
-
-                    Repeater {
-                        model: (galleryCard.isActiveScope) ? galleryCard.visibleItems : []
-                        delegate: Loader {
-                            id: activeTileLoader
-                            required property var modelData
-                            width: item ? item.preferredCardWidth : 280
-                            height: galleryCard.targetCardHeight
-                            sourceComponent: nftTileComponent
-                            onLoaded: item.itemData = activeTileLoader.modelData
-                            onModelDataChanged: {
-                                if (item)
-                                    item.itemData = activeTileLoader.modelData;
-                            }
-                        }
-                    }
-                }
-
-                // All Accounts
-                Flow {
-                    visible: !galleryCard.isBusyLoading && !galleryCard.isActiveScope && galleryCard.visibleItems.length > 0
+                // Horizontal Slider (Active Account centered when fitting; All Accounts slides cleanly)
+                Flickable {
+                    id: galleryFlick
+                    visible: !galleryCard.isBusyLoading && galleryCard.visibleItems.length > 0
                     Layout.fillWidth: true
-                    spacing: 16
+                    Layout.preferredHeight: galleryCard.targetCardHeight
+                    clip: true
+                    contentWidth: Math.max(width, galleryRow.width)
+                    contentHeight: height
+                    flickableDirection: Flickable.HorizontalFlick
+                    boundsBehavior: Flickable.StopAtBounds
+                    interactive: hasOverflow
 
-                    Repeater {
-                        model: (!galleryCard.isActiveScope) ? galleryCard.visibleItems : []
-                        delegate: Loader {
-                            id: flowTileLoader
-                            required property var modelData
-                            width: item ? item.preferredCardWidth : 280
-                            height: galleryCard.targetCardHeight
-                            sourceComponent: nftTileComponent
-                            onLoaded: item.itemData = flowTileLoader.modelData
-                            onModelDataChanged: {
-                                if (item)
-                                    item.itemData = flowTileLoader.modelData;
+                    readonly property real maxScrollX: Math.max(0, contentWidth - width)
+                    readonly property bool hasOverflow: maxScrollX > 1
+                    readonly property bool canScrollLeft: contentX > 1
+                    readonly property bool canScrollRight: contentX < (maxScrollX - 1)
+                    readonly property real slideStep: Math.max(240, Math.round(width * 0.72))
+
+                    function slideBy(delta) {
+                        var target = Math.max(0, Math.min(maxScrollX, contentX + delta));
+                        slideAnim.stop();
+                        slideAnim.from = contentX;
+                        slideAnim.to = target;
+                        slideAnim.start();
+                    }
+
+                    onMovementStarted: slideAnim.stop()
+                    onMaxScrollXChanged: {
+                        if (contentX > maxScrollX)
+                            contentX = maxScrollX;
+                    }
+
+                    NumberAnimation {
+                        id: slideAnim
+                        target: galleryFlick
+                        property: "contentX"
+                        duration: 220
+                        easing.type: Easing.OutCubic
+                    }
+
+                    WheelHandler {
+                        enabled: galleryFlick.hasOverflow
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        onWheel: event => {
+                            var horiz = event.angleDelta.x !== 0 ? event.angleDelta.x : event.pixelDelta.x;
+                            var isShiftVert = (event.modifiers & Qt.ShiftModifier) && (event.angleDelta.y !== 0 || event.pixelDelta.y !== 0);
+                            if (horiz !== 0 || isShiftVert) {
+                                var delta = horiz !== 0 ? horiz : (event.angleDelta.y !== 0 ? event.angleDelta.y : event.pixelDelta.y);
+                                slideAnim.stop();
+                                galleryFlick.contentX = Math.max(0, Math.min(galleryFlick.maxScrollX, galleryFlick.contentX - delta));
+                                event.accepted = true;
+                            } else {
+                                event.accepted = false;
                             }
                         }
                     }
-                }
 
-                // Keeps non-empty flow top-aligned inside minPageHeight
-                Item {
-                    visible: !galleryCard.isBusyLoading && galleryCard.visibleItems.length > 0 && !galleryCard.isActiveScope
-                    Layout.fillHeight: true
+                    Connections {
+                        target: galleryCard.nftStore
+                        function onScopeFilterChanged() {
+                            slideAnim.stop();
+                            galleryFlick.contentX = 0;
+                        }
+                        function onSelectedCollectionIdChanged() {
+                            slideAnim.stop();
+                            galleryFlick.contentX = 0;
+                        }
+                    }
+
+                    Row {
+                        id: galleryRow
+                        x: (galleryCard.isActiveScope && width < galleryFlick.width) ? Math.round((galleryFlick.width - width) / 2) : 0
+                        height: galleryCard.targetCardHeight
+                        spacing: 16
+
+                        Repeater {
+                            model: galleryCard.visibleItems
+                            delegate: Loader {
+                                id: tileLoader
+                                required property var modelData
+                                width: Math.min(holdingsInnerCol.width, item ? item.preferredCardWidth : 280)
+                                height: galleryCard.targetCardHeight
+                                sourceComponent: nftTileComponent
+                                onLoaded: item.itemData = tileLoader.modelData
+                                onModelDataChanged: {
+                                    if (item)
+                                        item.itemData = tileLoader.modelData;
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
