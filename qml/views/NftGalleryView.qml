@@ -60,7 +60,6 @@ Item {
             readonly property var metaInfo: galleryCard.nftStore.metadataStatusInfo(safeItem.metadata_status, mediaRes)
             readonly property bool isMaster: !!(safeItem.holding_kind && safeItem.holding_kind.kind === "master")
             readonly property bool isPriv: safeItem.privacy === "private"
-            readonly property bool isAwaitingCopyArt: !!(galleryCard.nftStore && itemData && galleryCard.nftStore.awaitsPerCopyPicture(itemData))
             readonly property var artworkPreview: (mediaRes && mediaRes.image_preview) ? mediaRes.image_preview : null
             readonly property real artHeight: Math.max(200, height - metaCol.implicitHeight - 28)
             readonly property real artRatio: tileCanvas.hasImage ? Math.max(0.65, Math.min(1.35, tileCanvas.naturalAspectRatio)) : 1.0
@@ -96,31 +95,8 @@ Item {
                     Column {
                         anchors.centerIn: parent
                         width: parent.width - 20
-                        spacing: 6
-                        visible: !tileCanvas.hasImage && nftTile.isAwaitingCopyArt
-
-                        LoadingSpinner {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            size: 24
-                            running: nftTile.isAwaitingCopyArt && galleryCard.visible
-                        }
-
-                        Text {
-                            width: parent.width
-                            horizontalAlignment: Text.AlignHCenter
-                            text: "Loading artwork..."
-                            color: theme.textSecondary
-                            font.family: theme.fontMono
-                            font.pixelSize: theme.fontSizeTiny
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                    Column {
-                        anchors.centerIn: parent
-                        width: parent.width - 20
                         spacing: 4
-                        visible: !tileCanvas.hasImage && !nftTile.isAwaitingCopyArt
+                        visible: !tileCanvas.hasImage
 
                         Text {
                             width: parent.width
@@ -230,8 +206,8 @@ Item {
                             spacing: 6
 
                             Text {
-                                text: nftTile.isAwaitingCopyArt ? "Loading..." : nftTile.metaInfo.label
-                                color: nftTile.isAwaitingCopyArt ? theme.textSecondary : (nftTile.metaInfo.isHealthy ? theme.statusSuccess : (nftTile.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange))
+                                text: nftTile.metaInfo.label
+                                color: nftTile.metaInfo.isHealthy ? theme.statusSuccess : (nftTile.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange)
                                 font.family: theme.fontFamily
                                 font.pixelSize: theme.fontSizeTiny
                                 font.weight: Font.DemiBold
