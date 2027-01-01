@@ -56,6 +56,10 @@ ModalOverlay {
         var st = txData.status;
         if (st === "Pending")
             return theme.accentOrange;
+        if (st === "NFT Claim")
+            return theme.statusSuccess;
+        if (st === "NFT" || st === "NFT Init")
+            return theme.accentCyan;
         if (st === "Channel Bridge")
             return theme.accentDarkYellow;
         if (st === "DAPP" || st === "dApp")
@@ -87,7 +91,9 @@ ModalOverlay {
             var toPart = parts[1].trim();
 
             var cleanFrom = "Public";
-            if (/private|shield/i.test(fromPart))
+            if (/mint\s*program/i.test(fromPart))
+                cleanFrom = "Mint Program";
+            else if (/private|shield/i.test(fromPart))
                 cleanFrom = "Private";
             else if (/logos\s*l1|l1/i.test(fromPart))
                 cleanFrom = "Logos L1";
@@ -97,7 +103,11 @@ ModalOverlay {
                 cleanFrom = "Public";
 
             var cleanTo = "Public";
-            if (/zkvm/i.test(toPart))
+            if (/nft\s*definition/i.test(toPart))
+                cleanTo = "NFT Definition";
+            else if (/nft\s*recipient/i.test(toPart))
+                cleanTo = "NFT Recipient";
+            else if (/zkvm/i.test(toPart))
                 cleanTo = "zkVM Contract";
             else if (/channel/i.test(toPart))
                 cleanTo = "LEZ Channel";
@@ -114,6 +124,8 @@ ModalOverlay {
         }
 
         var st = (txData.status || "").toLowerCase();
+        if (st === "nft claim")
+            return "Mint Program ➝ Public";
         if (st === "channel bridge")
             return "Logos L1 ➝ LEZ Channel";
         if (st === "shield")
@@ -157,7 +169,7 @@ ModalOverlay {
     }
 
     function resolveFullAddress(addrStr) {
-        if (!addrStr || addrStr === "-" || addrStr === "External Sender" || addrStr === "Active Account" || addrStr === "Destination Address" || addrStr === "LEZ Channel" || addrStr === "Logos L1" || addrStr === "zkVM Contract") {
+        if (!addrStr || addrStr === "-" || addrStr === "External Sender" || addrStr === "Active Account" || addrStr === "Destination Address" || addrStr === "LEZ Channel" || addrStr === "Logos L1" || addrStr === "zkVM Contract" || addrStr === "Mint Program") {
             return addrStr || "-";
         }
         var clean = String(addrStr).trim();
@@ -189,7 +201,7 @@ ModalOverlay {
     }
 
     function formatCanonicalAddress(addr, defaultPrefix) {
-        if (!addr || addr === "-" || addr === "External Sender" || addr === "Active Account" || addr === "Destination Address" || addr === "zkVM Contract" || addr === "Logos L1" || addr === "LEZ Channel") {
+        if (!addr || addr === "-" || addr === "External Sender" || addr === "Active Account" || addr === "Destination Address" || addr === "zkVM Contract" || addr === "Logos L1" || addr === "LEZ Channel" || addr === "Mint Program") {
             return addr || "-";
         }
         var str = String(addr).trim();

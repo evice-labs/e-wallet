@@ -9,3 +9,5 @@ SeedPhraseGrid 1.0 SeedPhraseGrid.qml
 ModalOverlay 1.0 ModalOverlay.qml
 ViewportScrollBar 1.0 ViewportScrollBar.qml
 ToastBanner 1.0 ToastBanner.qml
+RasterCanvasImage 1.0 RasterCanvasImage.qml
+LoadingSpinner 1.0 LoadingSpinner.qml

@@ -18,6 +18,20 @@ Rectangle {
     property var mnemonicWords: []
     property string errorMessage: ""
     property bool isCreating: false
+
+    onErrorMessageChanged: {
+        if (errorMessage.length > 0)
+            errorMessageTimer.restart();
+        else
+            errorMessageTimer.stop();
+    }
+
+    Timer {
+        id: errorMessageTimer
+        interval: 4000
+        repeat: false
+        onTriggered: onboardingView.errorMessage = ""
+    }
     property bool isConfirmingBackup: false
 
     function finishOnboarding() {
@@ -50,12 +64,15 @@ Rectangle {
             anchors.centerIn: parent
             width: Math.min(parent.width - 40, 760)
             height: Math.max(welcomeLeftCol.implicitHeight + theme.spacingXlarge * 2, 360)
-            radius: theme.radiusCard
-            color: theme.bgSurface
+            radius: 12
+            color: theme.bgCanvas
+            border.color: theme.borderSubtle
+            border.width: 1
             clip: true
 
             RowLayout {
                 anchors.fill: parent
+                anchors.margins: 1
                 spacing: 0
 
                 Item {
@@ -181,22 +198,43 @@ Rectangle {
         }
 
         // Steps 2-4: Standard Onboarding Card
-        Card {
+        Rectangle {
             id: mainCard
             visible: onboardingView.currentStep !== 1
             anchors.centerIn: parent
             width: Math.min(parent.width - 40, 600)
-            title: {
-                if (currentStep === 2)
-                    return "Step 1: Secure Your Keystore";
-                if (currentStep === 3)
-                    return "Step 2: Backup Recovery Phrase";
-                return "Setup Complete";
-            }
+            height: mainCardCol.implicitHeight + 48
+            radius: 12
+            color: theme.bgCanvas
+            border.color: theme.borderSubtle
+            border.width: 1
 
             ColumnLayout {
-                width: parent.width
+                id: mainCardCol
+                anchors.fill: parent
+                anchors.margins: 24
                 spacing: 16
+
+                Text {
+                    Layout.fillWidth: true
+                    text: {
+                        if (onboardingView.currentStep === 2)
+                            return "Step 1: Secure Your Keystore";
+                        if (onboardingView.currentStep === 3)
+                            return "Step 2: Backup Recovery Phrase";
+                        return "Setup Complete";
+                    }
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeTitle
+                    font.weight: Font.Bold
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: 1
+                    color: theme.borderSubtle
+                }
 
                 // MASTER PASSWORD
                 ColumnLayout {
@@ -216,6 +254,7 @@ Rectangle {
                     TextField {
                         id: pass1
                         Layout.fillWidth: true
+                        useSurfaceFill: true
                         label: "Master Password"
                         placeholder: "Enter at least 8 characters..."
                         echoMode: TextInput.Password
@@ -224,6 +263,7 @@ Rectangle {
                     TextField {
                         id: pass2
                         Layout.fillWidth: true
+                        useSurfaceFill: true
                         label: "Confirm Master Password"
                         placeholder: "Re-enter master password..."
                         echoMode: TextInput.Password
@@ -238,12 +278,19 @@ Rectangle {
                         font.pixelSize: theme.fontSizeSmall
                     }
 
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 1
+                        color: theme.borderSubtle
+                    }
+
                     RowLayout {
                         Layout.fillWidth: true
 
                         Button {
                             text: "Back"
                             isPrimary: false
+                            isFlat: true
                             onClicked: {
                                 onboardingView.errorMessage = "";
                                 onboardingView.currentStep = 1;
@@ -318,6 +365,12 @@ Rectangle {
                         font.family: theme.fontFamily
                         font.pixelSize: theme.fontSizeSmall
                         wrapMode: Text.WordWrap
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 1
+                        color: theme.borderSubtle
                     }
 
                     RowLayout {

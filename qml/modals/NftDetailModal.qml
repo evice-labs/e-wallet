@@ -15,8 +15,37 @@ ModalOverlay {
 
     property var nftItem: null
     property var resolvedMedia: null
+    property var copyInfo: null
+    property bool isFlipped: false
     property string errorMessage: ""
     property string statusMessage: ""
+
+    onErrorMessageChanged: {
+        if (errorMessage.length > 0)
+            errorMessageTimer.restart();
+        else
+            errorMessageTimer.stop();
+    }
+
+    Timer {
+        id: errorMessageTimer
+        interval: 4000
+        repeat: false
+        onTriggered: modal.errorMessage = ""
+    }
+
+    readonly property var frontImagePreview: (modal.resolvedMedia && modal.resolvedMedia.image_preview) ? modal.resolvedMedia.image_preview : null
+    readonly property var backImagePreview: (modal.resolvedMedia && modal.resolvedMedia.back_image_preview) ? modal.resolvedMedia.back_image_preview : null
+    readonly property bool hasBackImage: !!(backImagePreview && Number(backImagePreview.width) > 0 && Number(backImagePreview.height) > 0)
+    readonly property real previewAspectRatio: {
+        var p = modal.frontImagePreview;
+        var w = p ? Number(p.width || 0) : 0;
+        var h = p ? Number(p.height || 0) : 0;
+        return (w > 0 && h > 0) ? (h / w) : 1.0;
+    }
+
+    readonly property real stageHeight: Math.max(200, Math.min(340, Math.round(300 * modal.previewAspectRatio)))
+    readonly property real stageWidth: Math.min(460, Math.max(180, Math.round(stageHeight / Math.max(0.25, modal.previewAspectRatio))))
 
     signal openNftProof(string collectionId, string programId)
 
@@ -24,23 +53,42 @@ ModalOverlay {
         id: theme
     }
 
-    function refreshMedia(forceRefresh) {
+    function refreshMedia() {
         if (!modal.nftItem || !modal.nftStore)
             return;
-        modal.nftStore.resolveMetadataForItem(modal.nftItem, !!forceRefresh, function (res) {
-            modal.resolvedMedia = res;
+        var item = modal.nftItem;
+        modal.nftStore.resolveMetadataForItem(item, false, function (res) {
+            if (modal.nftItem === item)
+                modal.resolvedMedia = modal.nftStore.getResolvedMedia(item) || res;
         });
+    }
+
+    // The copy's own picture comes after the collection's.
+    Connections {
+        target: modal.nftStore
+        function onCopyMediaByKeyChanged() {
+            if (modal.nftItem)
+                modal.resolvedMedia = modal.nftStore.getResolvedMedia(modal.nftItem);
+        }
     }
 
     function inspect(item) {
         modal.nftItem = item;
         modal.resolvedMedia = modal.nftStore ? modal.nftStore.getResolvedMedia(item) : null;
+        modal.copyInfo = modal.nftStore ? modal.nftStore.getCopyInfo(item) : null;
+        modal.isFlipped = false;
         modal.errorMessage = "";
         modal.statusMessage = "";
         recipientInput.text = "";
         detailScroll.contentY = 0;
         open();
-        refreshMedia(false);
+        refreshMedia();
+        if (modal.nftStore) {
+            modal.nftStore.fetchMintedCopyInfo(item, function (info) {
+                if (modal.nftItem === item)
+                    modal.copyInfo = info;
+            });
+        }
     }
 
     function routeLabel() {
@@ -191,20 +239,74 @@ ModalOverlay {
                             anchors.margins: 8
                             spacing: 6
 
-                            Rectangle {
-                                visible: !!(modal.resolvedMedia && modal.resolvedMedia.image_local_path)
-                                Layout.fillWidth: true
-                                implicitHeight: 160
-                                radius: theme.radiusTiny
-                                color: theme.bgSurface
-                                clip: true
+                            Item {
+                                id: flipStage
+                                visible: !!(modal.frontImagePreview && Number(modal.frontImagePreview.width) > 0)
+                                Layout.alignment: Qt.AlignHCenter
+                                Layout.topMargin: 10
+                                Layout.bottomMargin: 10
+                                Layout.preferredWidth: modal.stageWidth
+                                Layout.preferredHeight: modal.stageHeight
 
-                                Image {
+                                property real flipAngle: modal.isFlipped ? 180 : 0
+
+                                Behavior on flipAngle {
+                                    NumberAnimation {
+                                        duration: 420
+                                        easing.type: Easing.InOutCubic
+                                    }
+                                }
+
+                                transform: Rotation {
+                                    origin.x: flipStage.width / 2
+                                    origin.y: flipStage.height / 2
+                                    axis {
+                                        x: 0
+                                        y: 1
+                                        z: 0
+                                    }
+                                    angle: flipStage.flipAngle
+                                }
+
+                                Rectangle {
                                     anchors.fill: parent
-                                    source: (modal.resolvedMedia && modal.resolvedMedia.image_local_path) ? ("file://" + modal.resolvedMedia.image_local_path) : ""
-                                    fillMode: Image.PreserveAspectFit
-                                    asynchronous: true
-                                    cache: false
+                                    radius: theme.radiusSmall
+                                    color: "transparent"
+                                    clip: true
+
+                                    RasterCanvasImage {
+                                        anchors.fill: parent
+                                        visible: flipStage.flipAngle <= 90
+                                        preview: modal.frontImagePreview
+                                        coverMode: false
+                                    }
+
+                                    RasterCanvasImage {
+                                        anchors.fill: parent
+                                        visible: modal.hasBackImage && flipStage.flipAngle > 90
+                                        preview: modal.backImagePreview
+                                        coverMode: false
+
+                                        transform: Rotation {
+                                            origin.x: width / 2
+                                            origin.y: height / 2
+                                            axis {
+                                                x: 0
+                                                y: 1
+                                                z: 0
+                                            }
+                                            angle: 180
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: modal.hasBackImage ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                        onClicked: {
+                                            if (modal.hasBackImage)
+                                                modal.isFlipped = !modal.isFlipped;
+                                        }
+                                    }
                                 }
                             }
 
@@ -215,6 +317,7 @@ ModalOverlay {
                                 Text {
                                     Layout.fillWidth: true
                                     text: "Metadata Status: " + metaBox.metaInfo.label
+                                    textFormat: Text.PlainText
                                     color: metaBox.metaInfo.isHealthy ? theme.statusSuccess : (metaBox.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange)
                                     font.family: theme.fontFamily
                                     font.pixelSize: theme.fontSizeSmall
@@ -222,11 +325,76 @@ ModalOverlay {
                                 }
 
                                 Button {
-                                    text: "Refresh Media"
+                                    text: modal.isFlipped ? "Flip to Front" : "Flip to Back"
                                     isFlat: true
                                     isCompact: true
-                                    visible: !!(modal.nftItem && modal.nftItem.metadata && modal.nftItem.metadata.uri)
-                                    onClicked: modal.refreshMedia(true)
+                                    visible: modal.hasBackImage
+                                    onClicked: modal.isFlipped = !modal.isFlipped
+                                }
+                            }
+
+                            // Edition number / prompt / game note from verified mint copy record
+                            ColumnLayout {
+                                visible: !!modal.copyInfo
+                                Layout.fillWidth: true
+                                spacing: 4
+
+                                Text {
+                                    visible: !!(modal.copyInfo && modal.copyInfo.copy_number > 0)
+                                    Layout.fillWidth: true
+                                    text: modal.copyInfo ? ("Edition #" + modal.copyInfo.copy_number + (modal.copyInfo.game_name ? ("  •  " + modal.copyInfo.game_name) : "")) : ""
+                                    textFormat: Text.PlainText
+                                    color: theme.accentCyan
+                                    font.family: theme.fontMono
+                                    font.pixelSize: theme.fontSizeTiny
+                                    font.weight: Font.Bold
+                                }
+
+                                Text {
+                                    visible: !!(modal.copyInfo && modal.copyInfo.prompt)
+                                    Layout.fillWidth: true
+                                    text: (modal.copyInfo && modal.copyInfo.prompt) ? ("Prompt: " + modal.copyInfo.prompt) : ""
+                                    textFormat: Text.PlainText
+                                    color: theme.textPrimary
+                                    font.family: theme.fontFamily
+                                    font.pixelSize: theme.fontSizeSmall
+                                    wrapMode: Text.WordWrap
+                                }
+
+                                Text {
+                                    visible: !!(modal.copyInfo && modal.copyInfo.is_drawn_from_prompt && !modal.copyInfo.preferred_picture_uri)
+                                    Layout.fillWidth: true
+                                    text: "Artwork is generated dynamically by the collection app from this prompt; showing collection cover above."
+                                    color: theme.textMuted
+                                    font.family: theme.fontFamily
+                                    font.pixelSize: theme.fontSizeTiny
+                                    wrapMode: Text.WordWrap
+                                }
+
+                                Flow {
+                                    visible: !!(modal.copyInfo && Array.isArray(modal.copyInfo.rows) && modal.copyInfo.rows.length > 0)
+                                    Layout.fillWidth: true
+                                    spacing: 6
+
+                                    Repeater {
+                                        model: (modal.copyInfo && Array.isArray(modal.copyInfo.rows)) ? modal.copyInfo.rows : []
+                                        delegate: Rectangle {
+                                            implicitHeight: copyRowText.implicitHeight + 8
+                                            implicitWidth: copyRowText.implicitWidth + 14
+                                            radius: theme.radiusTiny
+                                            color: theme.bgSurfaceElevated
+
+                                            Text {
+                                                id: copyRowText
+                                                anchors.centerIn: parent
+                                                text: String(modelData[0] || "") + ": " + String(modelData[1] || "")
+                                                textFormat: Text.PlainText
+                                                color: theme.textPrimary
+                                                font.family: theme.fontMono
+                                                font.pixelSize: theme.fontSizeTiny
+                                            }
+                                        }
+                                    }
                                 }
                             }
 
@@ -234,6 +402,7 @@ ModalOverlay {
                                 visible: metaBox.metaInfo.detail.length > 0
                                 Layout.fillWidth: true
                                 text: metaBox.metaInfo.detail
+                                textFormat: Text.PlainText
                                 color: theme.textSecondary
                                 font.family: theme.fontFamily
                                 font.pixelSize: theme.fontSizeTiny
@@ -244,6 +413,7 @@ ModalOverlay {
                                 visible: !!(modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.name)
                                 Layout.fillWidth: true
                                 text: (modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.name) ? ("Asset Name: " + modal.resolvedMedia.parsed_metadata.name) : ""
+                                textFormat: Text.PlainText
                                 color: theme.textPrimary
                                 font.family: theme.fontFamily
                                 font.pixelSize: theme.fontSizeSmall
@@ -255,6 +425,7 @@ ModalOverlay {
                                 visible: !!(modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.description)
                                 Layout.fillWidth: true
                                 text: (modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.description) ? String(modal.resolvedMedia.parsed_metadata.description) : ""
+                                textFormat: Text.PlainText
                                 color: theme.textSecondary
                                 font.family: theme.fontFamily
                                 font.pixelSize: theme.fontSizeTiny
@@ -278,6 +449,7 @@ ModalOverlay {
                                             id: attrText
                                             anchors.centerIn: parent
                                             text: String(modelData.trait_type || "") + ": " + String(modelData.value !== undefined ? modelData.value : "")
+                                            textFormat: Text.PlainText
                                             color: theme.textPrimary
                                             font.family: theme.fontMono
                                             font.pixelSize: theme.fontSizeTiny
@@ -290,6 +462,7 @@ ModalOverlay {
                                 visible: !!(modal.nftItem && modal.nftItem.metadata)
                                 Layout.fillWidth: true
                                 text: modal.nftItem && modal.nftItem.metadata ? ("Standard: " + modal.nftItem.metadata.standard + "   •   URI: " + (modal.nftItem.metadata.uri || "<empty>")) : ""
+                                textFormat: Text.PlainText
                                 color: theme.textPrimary
                                 font.family: theme.fontMono
                                 font.pixelSize: theme.fontSizeTiny
@@ -300,6 +473,7 @@ ModalOverlay {
                                 visible: !!(modal.nftItem && modal.nftItem.metadata && modal.nftItem.metadata.creators)
                                 Layout.fillWidth: true
                                 text: modal.nftItem && modal.nftItem.metadata ? ("Creators: " + modal.nftItem.metadata.creators) : ""
+                                textFormat: Text.PlainText
                                 color: theme.textSecondary
                                 font.family: theme.fontFamily
                                 font.pixelSize: theme.fontSizeTiny
@@ -389,7 +563,6 @@ ModalOverlay {
                 text: "Prove Ownership"
                 isFlat: true
                 isCompact: true
-                customHeight: 34
                 visible: !!(modal.nftItem && modal.nftItem.is_owned)
                 onClicked: {
                     var colId = modal.nftItem ? String(modal.nftItem.definition_id || "") : "";
@@ -404,7 +577,6 @@ ModalOverlay {
                 isPrimary: true
                 isFlat: true
                 isCompact: true
-                customHeight: 34
                 enabled: !!(modal.nftItem && modal.nftItem.is_owned && modal.nftStore && !modal.nftStore.isSubmitting)
                 onClicked: modal.submitTransfer()
             }

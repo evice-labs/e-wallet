@@ -12,6 +12,8 @@ Item {
     required property var approvalManager
     required property var nftStore
 
+    readonly property bool hasOpenModal: txDetailModal.visible || settingsModal.visible || revealSeedModal.visible || profileModal.visible || restoreWalletModal.visible || createAccountModal.visible || approvalModal.visible || identityModal.visible || addTokenModal.visible || tokenHoldingsModal.visible || infoModal.visible || nftDetailModal.visible || nftSetupModal.visible || nftProofModal.visible || receiveModal.visible
+
     function openRestoreWallet() {
         restoreWalletModal.open();
     }
@@ -44,8 +46,8 @@ Item {
         approvalModal.open();
     }
 
-    function openNftSetup() {
-        nftSetupModal.open();
+    function openNftSetup(initialTab) {
+        nftSetupModal.openOnTab(initialTab || "init");
     }
 
     function openNftProof(collectionId, programId) {
@@ -161,7 +163,7 @@ Item {
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.rightMargin: 28
-        anchors.bottomMargin: 24
+        anchors.bottomMargin: 0
         z: 250
     }
 }

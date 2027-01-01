@@ -49,10 +49,25 @@ Item {
 
         MouseArea {
             anchors.fill: parent
+            enabled: overlay.visible
+            hoverEnabled: true
+            preventStealing: true
+            acceptedButtons: Qt.AllButtons
+            onWheel: wheel => {
+                wheel.accepted = true;
+            }
             onClicked: {
                 if (overlay.dismissible) {
                     overlay.close();
                 }
+            }
+        }
+
+        WheelHandler {
+            enabled: overlay.visible
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => {
+                event.accepted = true;
             }
         }
     }
@@ -69,9 +84,15 @@ Item {
         border.width: 1
         clip: true
 
-        // Eat clicks inside modal dialog
+        // Eat clicks, hover, and wheel events inside modal dialog
         MouseArea {
             anchors.fill: parent
+            enabled: overlay.visible
+            hoverEnabled: true
+            preventStealing: true
+            onWheel: wheel => {
+                wheel.accepted = true;
+            }
             onPressed: dialogCard.forceActiveFocus()
         }
 

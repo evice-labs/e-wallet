@@ -17,6 +17,20 @@ ModalOverlay {
     property string errorMessage: ""
     property string selectedPreset: "custom"
 
+    onErrorMessageChanged: {
+        if (errorMessage.length > 0)
+            errorMessageTimer.restart();
+        else
+            errorMessageTimer.stop();
+    }
+
+    Timer {
+        id: errorMessageTimer
+        interval: 4000
+        repeat: false
+        onTriggered: modal.errorMessage = ""
+    }
+
     Theme {
         id: theme
     }
@@ -274,7 +288,6 @@ ModalOverlay {
                 text: "Cancel"
                 isPrimary: false
                 isCompact: true
-                customHeight: 34
                 onClicked: modal.close()
             }
 
@@ -285,7 +298,6 @@ ModalOverlay {
                 isPrimary: true
                 isFlat: true
                 isCompact: true
-                customHeight: 34
                 onClicked: submitAddToken()
             }
         }

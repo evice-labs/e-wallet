@@ -27,7 +27,7 @@ Item {
             return 28;
         return Math.max(isCompact ? 60 : 100, contentWidth + (isCompact ? 18 : 28));
     }
-    implicitHeight: customHeight > 0 ? customHeight : (control.text.length <= 2 && isCompact && control.iconSource.length === 0 ? 28 : (isCompact ? 34 : 36))
+    implicitHeight: customHeight > 0 ? customHeight : (control.text.length <= 2 && isCompact && control.iconSource.length === 0 ? 28 : 34)
 
     opacity: control.enabled ? 1.0 : 0.45
 

@@ -155,7 +155,6 @@ ModalOverlay {
                 isPrimary: true
                 isFlat: true
                 isCompact: true
-                customHeight: 34
                 onClicked: {
                     modal.close();
                     modal.openAddTokenModal();

@@ -11,6 +11,20 @@ ModalOverlay {
     property var mnemonicWords: []
     property string errorMessage: ""
     property bool isRevealing: false
+
+    onErrorMessageChanged: {
+        if (errorMessage.length > 0)
+            errorMessageTimer.restart();
+        else
+            errorMessageTimer.stop();
+    }
+
+    Timer {
+        id: errorMessageTimer
+        interval: 4000
+        repeat: false
+        onTriggered: modal.errorMessage = ""
+    }
     property bool isConfirmingBackup: false
 
     readonly property bool hasPhrase: mnemonicWords && mnemonicWords.length > 0

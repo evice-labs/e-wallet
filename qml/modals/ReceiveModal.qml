@@ -163,7 +163,6 @@ ModalOverlay {
                     isPrimary: modal.addrCopyStatus.length > 0
                     isFlat: true
                     customWidth: 86
-                    customHeight: 38
                     enabled: modal.accountAddress.length > 0
                     onClicked: modal.copyText(modal.accountAddress, false)
                 }
@@ -217,7 +216,6 @@ ModalOverlay {
                     isPrimary: modal.keyCopyStatus.length > 0
                     isFlat: true
                     customWidth: 86
-                    customHeight: 38
                     onClicked: modal.copyText(modal.shareableKey, true)
                 }
             }

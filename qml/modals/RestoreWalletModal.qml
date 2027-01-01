@@ -15,6 +15,20 @@ ModalOverlay {
 
     property string errorMessage: ""
     property bool isRestoring: false
+
+    onErrorMessageChanged: {
+        if (errorMessage.length > 0)
+            errorMessageTimer.restart();
+        else
+            errorMessageTimer.stop();
+    }
+
+    Timer {
+        id: errorMessageTimer
+        interval: 4000
+        repeat: false
+        onTriggered: modal.errorMessage = ""
+    }
     readonly property int enteredWordCount: {
         var trimmed = mnemonicInput.text.trim();
         if (!trimmed)

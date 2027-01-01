@@ -10,9 +10,13 @@ Item {
     required property var accountStore
 
     signal openNftDetail(var nftItem)
-    signal openNftSetup
+    signal openNftSetup(string initialTab)
 
     property real minPageHeight: 280
+    readonly property bool isActiveScope: !!(nftStore && nftStore.scopeFilter === "active")
+    readonly property bool isBusyLoading: !!(nftStore && (nftStore.isSwitchingScope || (nftStore.isLoading && visibleItems.length === 0)))
+    readonly property real targetCardHeight: Math.max(340, Math.min(isActiveScope ? 500 : 460, galleryCard.minPageHeight - headerRow.implicitHeight - 12 - 32))
+
     implicitWidth: 640
     implicitHeight: Math.max(minPageHeight, bodyCol.implicitHeight)
 
@@ -45,34 +49,299 @@ Item {
         return out;
     }
 
+    Component {
+        id: nftTileComponent
+
+        Rectangle {
+            id: nftTile
+            property var itemData: null
+            readonly property var safeItem: itemData || ({})
+            readonly property var mediaRes: (galleryCard.nftStore && itemData) ? galleryCard.nftStore.getResolvedMedia(itemData) : null
+            readonly property var metaInfo: galleryCard.nftStore.metadataStatusInfo(safeItem.metadata_status, mediaRes)
+            readonly property bool isMaster: !!(safeItem.holding_kind && safeItem.holding_kind.kind === "master")
+            readonly property bool isPriv: safeItem.privacy === "private"
+            readonly property var artworkPreview: (mediaRes && mediaRes.image_preview) ? mediaRes.image_preview : null
+            readonly property real artHeight: Math.max(200, height - metaCol.implicitHeight - 28)
+            readonly property real artRatio: tileCanvas.hasImage ? Math.max(0.65, Math.min(1.35, tileCanvas.naturalAspectRatio)) : 1.0
+            readonly property real artWidth: Math.max(200, Math.round(artHeight * artRatio))
+            readonly property real preferredCardWidth: artWidth + 20
+
+            radius: 10
+            color: tileHover.containsMouse ? theme.bgSurfaceElevated : theme.bgSurface
+            border.width: 1
+            border.color: tileHover.containsMouse ? theme.borderActive : "transparent"
+
+            ColumnLayout {
+                id: tileCol
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 8
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: 200
+                    radius: theme.radiusSmall
+                    color: tileCanvas.hasImage ? "transparent" : theme.bgInsetTrough
+                    clip: true
+
+                    RasterCanvasImage {
+                        id: tileCanvas
+                        anchors.fill: parent
+                        preview: nftTile.artworkPreview
+                        coverMode: false
+                    }
+
+                    Column {
+                        anchors.centerIn: parent
+                        width: parent.width - 20
+                        spacing: 4
+                        visible: !tileCanvas.hasImage
+
+                        Text {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: (nftTile.mediaRes && nftTile.mediaRes.parsed_metadata && nftTile.mediaRes.parsed_metadata.name) ? nftTile.mediaRes.parsed_metadata.name : (nftTile.safeItem.collection_name || "NFT Holding")
+                            textFormat: Text.PlainText
+                            color: theme.textPrimary
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fontSizeSmall
+                            font.weight: Font.DemiBold
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            width: parent.width
+                            horizontalAlignment: Text.AlignHCenter
+                            text: nftTile.metaInfo.label
+                            color: nftTile.metaInfo.isHealthy ? theme.textSecondary : (nftTile.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange)
+                            font.family: theme.fontMono
+                            font.pixelSize: theme.fontSizeTiny
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    id: metaCol
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: nftTile.safeItem.collection_name || galleryCard.nftStore.shortId(nftTile.safeItem.definition_id)
+                            textFormat: Text.PlainText
+                            color: theme.textPrimary
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fontSizeBody
+                            font.weight: Font.Bold
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            text: nftTile.isMaster ? ("MASTER (" + (nftTile.safeItem.holding_kind.print_balance || 0) + ")") : "COPY"
+                            color: nftTile.isMaster ? theme.accentCyan : theme.textSecondary
+                            font.family: theme.fontMono
+                            font.pixelSize: theme.fontSizeTiny
+                            font.weight: Font.Bold
+                        }
+
+                        Text {
+                            visible: !!(nftTile.mediaRes && (nftTile.mediaRes.back_image_preview || nftTile.mediaRes.back_image_local_path))
+                            text: "• 2-SIDED"
+                            color: theme.accentYellow
+                            font.family: theme.fontMono
+                            font.pixelSize: theme.fontSizeTiny
+                            font.weight: Font.Bold
+                        }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        Text {
+                            text: nftTile.isPriv ? "SHIELDED" : "PUBLIC"
+                            color: nftTile.isPriv ? theme.statusShielded : theme.statusPublic
+                            font.family: theme.fontMono
+                            font.pixelSize: theme.fontSizeTiny
+                            font.weight: Font.Bold
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: nftTile.safeItem.account_label ? nftTile.safeItem.account_label : galleryCard.nftStore.shortId(nftTile.safeItem.holding_account_id)
+                            textFormat: Text.PlainText
+                            color: theme.textSecondary
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fontSizeSmall
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Def: " + galleryCard.nftStore.shortId(nftTile.safeItem.definition_id) + "  •  Hold: " + galleryCard.nftStore.shortId(nftTile.safeItem.holding_account_id)
+                        textFormat: Text.PlainText
+                        color: theme.textMuted
+                        font.family: theme.fontMono
+                        font.pixelSize: theme.fontSizeTiny
+                        elide: Text.ElideRight
+                    }
+
+                    Rectangle {
+                        Layout.fillWidth: true
+                        implicitHeight: 22
+                        radius: theme.radiusTiny
+                        color: nftTile.metaInfo.isHealthy ? Qt.rgba(theme.statusSuccess.r, theme.statusSuccess.g, theme.statusSuccess.b, 0.12) : Qt.rgba(theme.accentOrange.r, theme.accentOrange.g, theme.accentOrange.b, 0.14)
+
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 6
+                            anchors.rightMargin: 6
+                            spacing: 6
+
+                            Text {
+                                text: nftTile.metaInfo.label
+                                color: nftTile.metaInfo.isHealthy ? theme.statusSuccess : (nftTile.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange)
+                                font.family: theme.fontFamily
+                                font.pixelSize: theme.fontSizeTiny
+                                font.weight: Font.DemiBold
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                visible: !!(nftTile.safeItem.metadata && nftTile.safeItem.metadata.uri && nftTile.safeItem.metadata.uri.length > 0)
+                                text: nftTile.safeItem.metadata ? nftTile.safeItem.metadata.uri : ""
+                                textFormat: Text.PlainText
+                                color: theme.textSecondary
+                                font.family: theme.fontMono
+                                font.pixelSize: theme.fontSizeTiny
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                }
+            }
+
+            MouseArea {
+                id: tileHover
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    if (nftTile.itemData)
+                        galleryCard.openNftDetail(nftTile.itemData);
+                }
+            }
+        }
+    }
+
     ColumnLayout {
         id: bodyCol
         anchors.fill: parent
         spacing: 12
 
         // Section Header
-        ColumnLayout {
+        RowLayout {
+            id: headerRow
             Layout.fillWidth: true
-            spacing: 2
+            spacing: 16
 
-            Text {
-                text: galleryCard.headerTitle
-                color: theme.textPrimary
-                font.family: theme.fontFamily
-                font.pixelSize: 20
-                font.weight: Font.Bold
+            ColumnLayout {
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 2
+
+                Text {
+                    text: galleryCard.headerTitle
+                    textFormat: Text.PlainText
+                    color: theme.textPrimary
+                    font.family: theme.fontFamily
+                    font.pixelSize: 20
+                    font.weight: Font.Bold
+                }
+
+                Text {
+                    text: "Showing " + galleryCard.visibleItems.length + " asset(s)"
+                    color: theme.textSecondary
+                    font.family: theme.fontFamily
+                    font.pixelSize: theme.fontSizeSmall
+                }
             }
 
-            Text {
-                text: "Showing " + galleryCard.visibleItems.length + " asset(s)"
-                color: theme.textSecondary
-                font.family: theme.fontFamily
-                font.pixelSize: theme.fontSizeSmall
+            Item {
+                Layout.fillWidth: true
+            }
+
+            Row {
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 8
+                visible: galleryCard.nftStore && galleryCard.nftStore.collections && galleryCard.nftStore.collections.length > 0
+
+                Rectangle {
+                    height: 34
+                    width: allColLabel.implicitWidth + 20
+                    radius: theme.radiusSmall
+                    color: (galleryCard.nftStore.selectedCollectionId === "") ? theme.borderActive : theme.bgSurface
+
+                    Text {
+                        id: allColLabel
+                        anchors.centerIn: parent
+                        text: "All Collections (" + (galleryCard.nftStore.nfts ? galleryCard.nftStore.nfts.length : 0) + ")"
+                        color: theme.textPrimary
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontSizeSmall
+                        font.weight: Font.DemiBold
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: galleryCard.nftStore.selectedCollectionId = ""
+                    }
+                }
+
+                Repeater {
+                    model: galleryCard.nftStore ? galleryCard.nftStore.collections : []
+                    delegate: Rectangle {
+                        id: colPill
+                        readonly property var metaInfo: galleryCard.nftStore.metadataStatusInfo(modelData.metadata_status)
+                        readonly property bool isSelected: galleryCard.nftStore.selectedCollectionId === modelData.definition_id
+                        height: 34
+                        width: pillLabel.implicitWidth + 20
+                        radius: theme.radiusSmall
+                        color: isSelected ? theme.borderActive : theme.bgSurface
+                        border.width: colPill.metaInfo.isHealthy ? 0 : 1
+                        border.color: colPill.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange
+
+                        Text {
+                            id: pillLabel
+                            anchors.centerIn: parent
+                            text: modelData.name + " (" + modelData.owned_count + ")"
+                            textFormat: Text.PlainText
+                            color: theme.textPrimary
+                            font.family: theme.fontFamily
+                            font.pixelSize: theme.fontSizeSmall
+                            font.weight: isSelected ? Font.Bold : Font.Medium
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: galleryCard.nftStore.selectedCollectionId = isSelected ? "" : modelData.definition_id
+                        }
+                    }
+                }
             }
         }
 
         // Outlined Card Surface
         Rectangle {
+            id: holdingsCard
             Layout.fillWidth: true
             Layout.fillHeight: true
             implicitHeight: holdingsInnerCol.implicitHeight + 32
@@ -87,9 +356,41 @@ Item {
                 anchors.margins: 16
                 spacing: 14
 
-                // Centered Empty State
+                // Centered Loading State (prevents stale 1-item flicker during scope switches)
                 ColumnLayout {
-                    visible: galleryCard.visibleItems.length === 0
+                    visible: galleryCard.isBusyLoading
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 12
+
+                    Item {
+                        Layout.fillHeight: true
+                    }
+
+                    LoadingSpinner {
+                        Layout.alignment: Qt.AlignHCenter
+                        size: 28
+                        running: galleryCard.isBusyLoading
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
+                        text: "Loading NFT holdings..."
+                        color: theme.textSecondary
+                        font.family: theme.fontFamily
+                        font.pixelSize: theme.fontSizeSmall
+                        font.weight: Font.Medium
+                    }
+
+                    Item {
+                        Layout.fillHeight: true
+                    }
+                }
+
+                // Empty State
+                ColumnLayout {
+                    visible: !galleryCard.isBusyLoading && galleryCard.visibleItems.length === 0
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     spacing: 6
@@ -120,15 +421,26 @@ Item {
                         wrapMode: Text.WordWrap
                     }
 
-                    Button {
-                        text: "+ Initialize NFT Holding"
-                        isPrimary: true
-                        isFlat: true
-                        isCompact: true
-                        visible: !galleryCard.nftStore || !galleryCard.nftStore.isLoading
+                    RowLayout {
                         Layout.alignment: Qt.AlignHCenter
                         Layout.topMargin: 10
-                        onClicked: galleryCard.openNftSetup()
+                        spacing: 10
+                        visible: !galleryCard.nftStore || !galleryCard.nftStore.isLoading
+
+                        Button {
+                            text: "Claim NFT"
+                            isPrimary: true
+                            isFlat: true
+                            isCompact: true
+                            onClicked: galleryCard.openNftSetup("claim")
+                        }
+
+                        Button {
+                            text: "+ Initialize Holding"
+                            isFlat: true
+                            isCompact: true
+                            onClicked: galleryCard.openNftSetup("init")
+                        }
                     }
 
                     Item {
@@ -136,183 +448,56 @@ Item {
                     }
                 }
 
-                // NFT Holdings Grid
-                GridLayout {
-                    visible: galleryCard.visibleItems.length > 0
-                    Layout.fillWidth: true
-                    columns: galleryCard.width >= 820 ? 3 : (galleryCard.width >= 540 ? 2 : 1)
-                    columnSpacing: 16
-                    rowSpacing: 16
+                // Active Account
+                Row {
+                    visible: !galleryCard.isBusyLoading && galleryCard.isActiveScope && galleryCard.visibleItems.length > 0
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.fillHeight: true
+                    spacing: 16
 
                     Repeater {
-                        model: galleryCard.visibleItems
-                        delegate: Rectangle {
-                            id: nftTile
-                            readonly property var mediaRes: galleryCard.nftStore ? galleryCard.nftStore.getResolvedMedia(modelData) : null
-                            readonly property var metaInfo: galleryCard.nftStore.metadataStatusInfo(modelData.metadata_status, mediaRes)
-                            readonly property bool isMaster: modelData.holding_kind && modelData.holding_kind.kind === "master"
-                            readonly property bool isPriv: modelData.privacy === "private"
-                            readonly property string artworkPath: (mediaRes && mediaRes.image_local_path) ? String(mediaRes.image_local_path) : ""
-
-                            Layout.fillWidth: true
-                            implicitHeight: tileCol.implicitHeight + 20
-                            radius: 10
-                            color: tileHover.containsMouse ? theme.bgSurfaceElevated : theme.bgSurface
-                            border.width: 1
-                            border.color: tileHover.containsMouse ? theme.borderActive : "transparent"
-
-                            ColumnLayout {
-                                id: tileCol
-                                anchors.fill: parent
-                                anchors.margins: 10
-                                spacing: 6
-
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    implicitHeight: 132
-                                    radius: theme.radiusSmall
-                                    color: theme.bgInsetTrough
-                                    clip: true
-
-                                    Image {
-                                        anchors.fill: parent
-                                        visible: nftTile.artworkPath.length > 0 && status === Image.Ready
-                                        source: nftTile.artworkPath.length > 0 ? ("file://" + nftTile.artworkPath) : ""
-                                        fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
-                                        cache: false
-                                    }
-
-                                    Column {
-                                        anchors.centerIn: parent
-                                        width: parent.width - 20
-                                        spacing: 4
-                                        visible: nftTile.artworkPath.length === 0
-
-                                        Text {
-                                            width: parent.width
-                                            horizontalAlignment: Text.AlignHCenter
-                                            text: (nftTile.mediaRes && nftTile.mediaRes.parsed_metadata && nftTile.mediaRes.parsed_metadata.name) ? nftTile.mediaRes.parsed_metadata.name : (modelData.collection_name || "NFT Holding")
-                                            color: theme.textPrimary
-                                            font.family: theme.fontFamily
-                                            font.pixelSize: theme.fontSizeSmall
-                                            font.weight: Font.DemiBold
-                                            elide: Text.ElideRight
-                                        }
-
-                                        Text {
-                                            width: parent.width
-                                            horizontalAlignment: Text.AlignHCenter
-                                            text: nftTile.metaInfo.label
-                                            color: nftTile.metaInfo.isHealthy ? theme.textSecondary : (nftTile.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange)
-                                            font.family: theme.fontMono
-                                            font.pixelSize: theme.fontSizeTiny
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 6
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: modelData.collection_name || galleryCard.nftStore.shortId(modelData.definition_id)
-                                        color: theme.textPrimary
-                                        font.family: theme.fontFamily
-                                        font.pixelSize: theme.fontSizeBody
-                                        font.weight: Font.Bold
-                                        elide: Text.ElideRight
-                                    }
-
-                                    Text {
-                                        text: nftTile.isMaster ? ("MASTER (" + (modelData.holding_kind.print_balance || 0) + ")") : "COPY"
-                                        color: nftTile.isMaster ? theme.accentCyan : theme.textSecondary
-                                        font.family: theme.fontMono
-                                        font.pixelSize: theme.fontSizeTiny
-                                        font.weight: Font.Bold
-                                    }
-                                }
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 6
-
-                                    Text {
-                                        text: nftTile.isPriv ? "SHIELDED" : "PUBLIC"
-                                        color: nftTile.isPriv ? theme.statusShielded : theme.statusPublic
-                                        font.family: theme.fontMono
-                                        font.pixelSize: theme.fontSizeTiny
-                                        font.weight: Font.Bold
-                                    }
-
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: modelData.account_label ? modelData.account_label : galleryCard.nftStore.shortId(modelData.holding_account_id)
-                                        color: theme.textSecondary
-                                        font.family: theme.fontFamily
-                                        font.pixelSize: theme.fontSizeSmall
-                                        elide: Text.ElideRight
-                                    }
-                                }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: "Def: " + galleryCard.nftStore.shortId(modelData.definition_id) + "  •  Hold: " + galleryCard.nftStore.shortId(modelData.holding_account_id)
-                                    color: theme.textMuted
-                                    font.family: theme.fontMono
-                                    font.pixelSize: theme.fontSizeTiny
-                                    elide: Text.ElideRight
-                                }
-
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    implicitHeight: 22
-                                    radius: theme.radiusTiny
-                                    color: nftTile.metaInfo.isHealthy ? Qt.rgba(theme.statusSuccess.r, theme.statusSuccess.g, theme.statusSuccess.b, 0.12) : Qt.rgba(theme.accentOrange.r, theme.accentOrange.g, theme.accentOrange.b, 0.14)
-
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: 6
-                                        anchors.rightMargin: 6
-                                        spacing: 6
-
-                                        Text {
-                                            text: nftTile.metaInfo.label
-                                            color: nftTile.metaInfo.isHealthy ? theme.statusSuccess : (nftTile.metaInfo.severity === "danger" ? theme.statusDanger : theme.accentOrange)
-                                            font.family: theme.fontFamily
-                                            font.pixelSize: theme.fontSizeTiny
-                                            font.weight: Font.DemiBold
-                                        }
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            visible: !!(modelData.metadata && modelData.metadata.uri && modelData.metadata.uri.length > 0)
-                                            text: modelData.metadata ? modelData.metadata.uri : ""
-                                            color: theme.textSecondary
-                                            font.family: theme.fontMono
-                                            font.pixelSize: theme.fontSizeTiny
-                                            elide: Text.ElideRight
-                                        }
-                                    }
-                                }
-                            }
-
-                            MouseArea {
-                                id: tileHover
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: galleryCard.openNftDetail(modelData)
+                        model: (galleryCard.isActiveScope) ? galleryCard.visibleItems : []
+                        delegate: Loader {
+                            id: activeTileLoader
+                            required property var modelData
+                            width: item ? item.preferredCardWidth : 280
+                            height: galleryCard.targetCardHeight
+                            sourceComponent: nftTileComponent
+                            onLoaded: item.itemData = activeTileLoader.modelData
+                            onModelDataChanged: {
+                                if (item)
+                                    item.itemData = activeTileLoader.modelData;
                             }
                         }
                     }
                 }
 
-                // Keeps non-empty grid top-aligned inside minPageHeight
+                // All Accounts
+                Flow {
+                    visible: !galleryCard.isBusyLoading && !galleryCard.isActiveScope && galleryCard.visibleItems.length > 0
+                    Layout.fillWidth: true
+                    spacing: 16
+
+                    Repeater {
+                        model: (!galleryCard.isActiveScope) ? galleryCard.visibleItems : []
+                        delegate: Loader {
+                            id: flowTileLoader
+                            required property var modelData
+                            width: item ? item.preferredCardWidth : 280
+                            height: galleryCard.targetCardHeight
+                            sourceComponent: nftTileComponent
+                            onLoaded: item.itemData = flowTileLoader.modelData
+                            onModelDataChanged: {
+                                if (item)
+                                    item.itemData = flowTileLoader.modelData;
+                            }
+                        }
+                    }
+                }
+
+                // Keeps non-empty flow top-aligned inside minPageHeight
                 Item {
-                    visible: galleryCard.visibleItems.length > 0
+                    visible: !galleryCard.isBusyLoading && galleryCard.visibleItems.length > 0 && !galleryCard.isActiveScope
                     Layout.fillHeight: true
                 }
             }

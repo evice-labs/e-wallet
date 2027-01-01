@@ -15,6 +15,20 @@ ModalOverlay {
     property bool isPrivate: false
     property string errorMessage: ""
 
+    onErrorMessageChanged: {
+        if (errorMessage.length > 0)
+            errorMessageTimer.restart();
+        else
+            errorMessageTimer.stop();
+    }
+
+    Timer {
+        id: errorMessageTimer
+        interval: 4000
+        repeat: false
+        onTriggered: modal.errorMessage = ""
+    }
+
     Theme {
         id: theme
     }
@@ -33,7 +47,6 @@ ModalOverlay {
                 text: "Public Unshielded"
                 isPrimary: !modal.isPrivate
                 isCompact: true
-                customHeight: 34
                 onClicked: {
                     modal.isPrivate = false;
                     var count = (accountStore && accountStore.accounts) ? accountStore.accounts.length + 1 : 1;
@@ -46,7 +59,6 @@ ModalOverlay {
                 text: "Private Shielded"
                 isPrimary: modal.isPrivate
                 isCompact: true
-                customHeight: 34
                 onClicked: {
                     modal.isPrivate = true;
                     var count = (accountStore && accountStore.accounts) ? accountStore.accounts.length + 1 : 1;
@@ -149,7 +161,6 @@ ModalOverlay {
                 isPrimary: true
                 isFlat: true
                 isCompact: true
-                customHeight: 32
                 onClicked: submitCreate()
             }
         }

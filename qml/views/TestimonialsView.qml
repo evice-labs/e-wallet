@@ -157,7 +157,6 @@ Item {
                         text: (testimonialCtrl && testimonialCtrl.isBroadcasting) ? "Broadcasting..." : "Broadcast"
                         isCompact: true
                         isPrimary: true
-                        customHeight: 34
                         enabled: testimonialCtrl !== null && testimonialCtrl.isValid
                         onClicked: {
                             if (testimonialCtrl) {

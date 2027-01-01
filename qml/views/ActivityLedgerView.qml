@@ -206,6 +206,15 @@ Item {
         var cat = (item.category || "").toLowerCase();
         var det = (item.detail || "").toLowerCase();
 
+        if (st === "nft claim") {
+            return "NFT Claim";
+        }
+        if (st === "nft init") {
+            return "NFT Holding Init";
+        }
+        if (st === "nft") {
+            return "NFT Transfer";
+        }
         if (st === "channel bridge" || det.indexOf("channel deposit") !== -1 || det.indexOf("channel bridge") !== -1) {
             return "L1 → LEZ Deposit";
         }
@@ -224,6 +233,10 @@ Item {
     function statusColor(status) {
         if (status === "Pending")
             return theme.accentOrange;
+        if (status === "NFT Claim")
+            return theme.statusSuccess;
+        if (status === "NFT" || status === "NFT Init")
+            return theme.accentCyan;
         if (status === "Channel Bridge")
             return theme.accentDarkYellow;
         if (status === "DAPP" || status === "dApp")
@@ -777,7 +790,7 @@ Item {
                                             if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || modelData.isFailed === true) {
                                                 return theme.textMuted;
                                             }
-                                            return modelData.isIncoming ? theme.statusSuccess : theme.textPrimary;
+                                            return (modelData.isIncoming || (modelData.status === "NFT Claim" && String(modelData.amount || "").indexOf("+") === 0)) ? theme.statusSuccess : theme.textPrimary;
                                         }
                                         font.strikeout: {
                                             var bStr = String(modelData.block || "");

@@ -110,8 +110,8 @@ It presents a tactile, secure, and intuitive graphical interface that integrates
 - Demonstrates decentralized anonymous voting: citizen verification via Master Commitment, proposal-scoped nullifiers for Sybil-resistance (1 citizen = 1 vote per proposal, unlinkable across proposals), and BIP-340 Schnorr signed ballot submission via `proposeContractCall`.
 
 ### 11. Dedicated NFT Wallet, Collection Grouping & Private Credits
-- **Dedicated NFT Portfolio Workspace (`DashboardHeader.qml`, `NftOverviewCard.qml`, `NftGalleryView.qml`, `NftStore.qml`, `LogosStorageBridge.qml`):** Accessed via the `NFTs` item in the top header dropdown (displaying owned NFT counts or pending-credit badges), presenting a `Collections` header (underline `Active Account` / `All Accounts` scope tabs, flat `Prove Ownership` and `+ Manage` buttons, and icon-only refresh), three solid accent metric cards (`Owned NFTs` yellow, `Collections` orange, `Pending Credits` charcoal gray), collection filter pills, pending credit claim, and an outlined `Holdings` gallery grid (`theme.borderSubtle`, `radius: 12`) with a centered empty state (flat `+ Initialize NFT Holding`) and cached artwork thumbnails via `logos-storage-module` IPC (`LogosStorageBridge.qml`) or controlled HTTP with explicit metadata/privacy status badges.
-- **Inspection, Transfers, Slot Setup & Private Ownership Proofs (`NftDetailModal.qml`, `NftSetupModal.qml`, `NftProofModal.qml`, `ApprovalModal.qml`):** Inspect collection/token identifiers, parsed JSON descriptions, trait chips, and artwork previews with manual `"Refresh Media"`, initialize `nft_core` holding slots before receiving assets, propose NFT transfers to Base58/`Public/`/`Private/`/`npk:vpk`/`.lez` recipients, generate zero-trusted-setup `GK-MultiTag` collection membership proofs and verify proofs off-chain inside `NftProofModal.qml` (with 1-click JSON/Borsh copy and disclosure explanations), and label `nft_transfer` / `nft_initialize_holding` approval scopes clearly.
+- **Dedicated NFT Portfolio Workspace (`DashboardHeader.qml`, `NftOverviewCard.qml`, `NftGalleryView.qml`, `NftStore.qml`, `LogosStorageBridge.qml`):** Accessed via the `NFTs` item in the top header dropdown (displaying owned NFT counts or pending-credit badges), presenting a `Collections` header (underline `Active Account` / `All Accounts` scope tabs, flat `Claim NFT`, `Prove Ownership`, and `+ Manage` buttons, and icon-only refresh), three solid accent metric cards (`Owned NFTs` yellow, `Collections` orange, `Pending Credits` charcoal gray), pending credit claim, and an outlined `Holdings` gallery (`theme.borderSubtle`, `radius: 12`) with inline horizontal collection filter pills (`All Collections (N)` + per-collection pills, no status dots), `LoadingSpinner.qml` scope-switch loading state, centered `Active Account` view and aspect-matched `All Accounts` `Flow` (card width matches artwork width, zero cropping or black background panel), `• 2-SIDED` indicators for double-sided assets, and sandbox-safe RGBA8 `Canvas` artwork rendering (`RasterCanvasImage.qml`, `<= 512px` max edge) for Logos Storage (`LogosStorageBridge.qml`), on-chain ChunkTech media (via **LNS Jef NFT SDK**), or controlled HTTP with explicit metadata/privacy status badges.
+- **Claim, Inspection, Interactive 3D Flip, Transfers, Slot Setup & Private Ownership Proofs (`NftDetailModal.qml`, `NftSetupModal.qml`, `NftProofModal.qml`, `ApprovalModal.qml`):** Claim verified **LNS Jef NFT SDK** mint collections (v1–v5) or inspect custom config/definition IDs inside the 3-tab `NftSetupModal.qml` (`Claim` / `Initialize` / `Program`, smart-defaulting to the active Public account when its NFT slot is empty, auto-selecting a funded Public payer, and auto-creating a fresh Public holding slot only when occupied or shielded, with direct internal Wallez approval while external dApps remain gated by `ApprovalModal`); inspect collection/token identifiers, edition numbers, v5 prompts, game note rows, parsed JSON descriptions, trait chips, and transparent aspect-matched interactive 3D Y-axis flip artwork (`420ms` `InOutCubic`, counter-rotated back face) rendered as `Text.PlainText` inside `NftDetailModal.qml`; initialize `nft_core` holding slots before receiving assets; propose NFT transfers to Base58/`Public/`/`Private/`/`npk:vpk`/`.lez` recipients; generate zero-trusted-setup `GK-MultiTag` collection membership proofs and verify proofs off-chain inside `NftProofModal.qml` (with 1-click JSON/Borsh copy and disclosure explanations); record `NFT Claim` (payer + holding dual-entry), `NFT Init`, and `NFT` activities inside `ActivityLedgerView.qml` & `TxDetailModal.qml` with distinct titles, colors, and routes; standardize boxed button heights to `34px` and transient status/error auto-dismiss timers to `4s`; and label `nft_transfer` / `nft_initialize_holding` approval scopes clearly.
 
 ## Directory Structure
 
@@ -122,7 +122,7 @@ e-wallet-ui/
 ├── flake.lock                      # Pinned Nix lockfile
 ├── .gitignore                      # Git ignore file (build, caches, local dev runner)
 ├── qml/
-│   ├── Main.qml                    # Top-level dashboard shell (Wallet / NFTs switcher, responsive Bento grid & lifecycle views)
+│   ├── Main.qml                    # Compact top-level shell (151 lines; delegates dashboard layout to DashboardWorkspace.qml)
 │   ├── assets/
 │   │   ├── wallezLogo.png          # Official WALLEZ 256x256 module icon
 │   │   ├── sailBerth.jpg           # Bundled lockscreen split-card visual asset
@@ -134,15 +134,17 @@ e-wallet-ui/
 │   │   ├── Theme.qml               # Design tokens (#171717 canvas, #262626 input, #FFD60A / #FF6B00 accents)
 │   │   └── qmldir
 │   ├── controls/                   # Reusable tactile components (Zero Icon)
-│   │   ├── Button.qml              # Tactile flat/primary button (Primary Blue, Charcoal, Destructive, Icons)
+│   │   ├── Button.qml              # Tactile flat/primary button (34px standard height; Primary Blue, Charcoal, Destructive, Icons)
 │   │   ├── Card.qml                # Beveled physical container with standardized 38px header & spacing
 │   │   ├── InsetPanel.qml          # Sunken OLED/LCD display panel
 │   │   ├── TextField.qml           # Recessed input field with focus glow
 │   │   ├── SegmentedBar.qml        # Inset capsule for tactile multi-tab selections
 │   │   ├── TabButton.qml           # Segmented tactile tab switch button
 │   │   ├── SeedPhraseGrid.qml      # Reusable numbered 2/3-column recovery phrase grid
-│   │   ├── ModalOverlay.qml        # Basecamp-aligned (#171717 + outline) modal shell with flat close & header divider
-│   │   ├── ToastBanner.qml         # Global floating toast notification overlay (bridge.toastRequested)
+│   │   ├── ModalOverlay.qml        # Basecamp-aligned (#171717 + outline) modal shell blocking background cursor/wheel
+│   │   ├── RasterCanvasImage.qml   # Basecamp-sandbox-safe RGBA8 Canvas image renderer (O(1) base64 decode)
+│   │   ├── LoadingSpinner.qml      # Reusable Canvas 270° arc loading indicator
+│   │   ├── ToastBanner.qml         # Global sticky-bottom floating toast overlay (bridge.toastRequested) with 4s auto-dismiss
 │   │   ├── ViewportScrollBar.qml   # White auto-hide overlay viewport scrollbar with sub-pixel tolerance
 │   │   └── qmldir
 │   ├── state/                      # State & IPC controllers (Logic Layer)
@@ -157,17 +159,18 @@ e-wallet-ui/
 │   │   ├── GasCalculator.qml       # Deterministic zkVM gas cycles & fee calculation engine
 │   │   └── qmldir
 │   ├── views/                      # Decoupled modular Bento-Grid & workspace view components
+│   │   ├── DashboardWorkspace.qml  # Responsive Wallet & NFTs workspace container extracted from Main.qml
 │   │   ├── DashboardHeader.qml     # Pinned frameless top header (Wallet / NFTs dropdown & profile trigger)
 │   │   ├── LogosGlobe.qml          # Flat 2D dot-matrix globe with diagonal blink animation on Send
 │   │   ├── BalanceView.qml         # Animated sapphire hero balance card (216px) & 3-row Token Program preview
-│   │   ├── NftOverviewCard.qml     # NFT collections header, yellow/orange/gray metric cards & filter pills
-│   │   ├── NftGalleryView.qml      # Outlined NFT holdings grid, centered empty state & artwork previews
+│   │   ├── NftOverviewCard.qml     # NFT collections header, scope switcher & yellow/orange/gray metric cards
+│   │   ├── NftGalleryView.qml      # Outlined NFT holdings flow, inline filter pills, LoadingSpinner & aspect-matched cards
 │   │   ├── TransferView.qml        # Outlined transfer card (external title, underline tabs, Send/Receive & globe)
 │   │   ├── FundingBridgeView.qml   # EmPoWer mining station & L1 → LEZ Channel Deposit terminal
 │   │   ├── TestimonialsView.qml    # On-chain testimonial broadcast card (Auto-bound author)
 │   │   ├── ActivityLedgerView.qml  # Filterable transaction ledger & real-time telemetry (7 items)
-│   │   ├── OnboardingView.qml      # Initial vault onboarding & seed phrase setup screen
-│   │   ├── LockScreenView.qml      # Argon2id vault unlock & lock screen
+│   │   ├── OnboardingView.qml      # Basecamp-aligned (#171717 + 1px outline) initial vault onboarding & seed setup screen
+│   │   ├── LockScreenView.qml      # Basecamp-aligned (#171717 + 1px outline) Argon2id vault unlock & lock screen
 │   │   ├── SeedBackupBanner.qml    # Dashboard reminder banner when recovery phrase is not backed up
 │   │   ├── InfoSections.qml        # Modular documentation sections for InfoModal
 │   │   ├── infoContent.js          # Static L1 node & EmPoWer miner reference content
@@ -183,8 +186,8 @@ e-wallet-ui/
 │       ├── ReceiveModal.qml        # Active account address & shareable receive keys modal
 │       ├── SettingsModal.qml       # Comprehensive account config, renaming, deletion, password change & permissions
 │       ├── TxDetailModal.qml       # Detailed on-chain transaction telemetry & block inspector
-│       ├── NftDetailModal.qml      # NFT metadata inspection & transfer proposal modal
-│       ├── NftSetupModal.qml       # Holding initialization & custom NFT program tracking modal
+│       ├── NftDetailModal.qml      # NFT metadata, copy info, interactive 3D flip viewer & transfer proposal modal
+│       ├── NftSetupModal.qml       # 3-tab modal: Claim (LNS Jef NFT SDK), Initialize holding & Track NFT program
 │       ├── NftProofModal.qml       # Zero-knowledge collection membership proof generator & off-chain verifier modal
 │       ├── AddTokenModal.qml       # Custom Logos Token Program holding registration modal
 │       ├── TokenHoldingsModal.qml  # Scrollable list of all registered fungible token holdings
