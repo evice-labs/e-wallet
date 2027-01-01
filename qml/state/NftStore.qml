@@ -18,6 +18,7 @@ Item {
     property var copyMediaByKey: ({})
     property var _copyInfoWaiting: ({})
     property var _copyInfoAsked: ({})
+    property var _copyInfoSettled: ({})
     property string scopeFilter: "all" // "active" | "all"
     property string selectedCollectionId: ""
     property bool isLoading: false
@@ -242,11 +243,25 @@ Item {
         return priv + "::" + String(item.definition_id || "") + "::" + uri;
     }
 
+    function awaitsPerCopyPicture(item) {
+        if (!item || !item.has_per_copy_picture || item.privacy === "private")
+            return false;
+        var key = copyKeyForItem(item);
+        if (!key)
+            return false;
+        return !copyMediaByKey[key] && !_copyInfoSettled[key];
+    }
+
     function getResolvedMedia(item) {
         var key = mediaKeyForItem(item);
         if (!key)
             return null;
-        return copyMediaByKey[copyKeyForItem(item)] || resolvedMediaByKey[key] || null;
+        var copyMedia = copyMediaByKey[copyKeyForItem(item)];
+        if (copyMedia)
+            return copyMedia;
+        if (awaitsPerCopyPicture(item))
+            return null;
+        return resolvedMediaByKey[key] || null;
     }
 
     function _storeResolvedMedia(key, mediaObj) {
@@ -841,16 +856,26 @@ Item {
     function _forgetCopyMedia() {
         copyMediaByKey = ({});
         _copyInfoAsked = ({});
+        _copyInfoSettled = ({});
+    }
+
+    function _markCopyInfoSettled(key) {
+        if (!key || _copyInfoSettled[key])
+            return;
+        var next = Object.assign({}, _copyInfoSettled);
+        next[key] = true;
+        _copyInfoSettled = next;
     }
 
     function _resolveCopyPicture(item, uri) {
         var key = copyKeyForItem(item);
         bridge.invoke("resolveNftMetadata", [String(uri), "simple", item.privacy === "private"], function (picRes) {
-            if (!picRes || !picRes.ok || !(picRes.image_preview || picRes.image_local_path) || !copyInfoByKey[key])
-                return;
-            var next = Object.assign({}, copyMediaByKey);
-            next[key] = picRes;
-            copyMediaByKey = next;
+            if (picRes && picRes.ok && (picRes.image_preview || picRes.image_local_path) && copyInfoByKey[key]) {
+                var next = Object.assign({}, copyMediaByKey);
+                next[key] = picRes;
+                copyMediaByKey = next;
+            }
+            _markCopyInfoSettled(key);
         });
     }
 
@@ -908,6 +933,10 @@ Item {
                 nftStore.copyInfoByKey = nextMap;
                 if (info.preferred_picture_uri && !copyMediaByKey[key])
                     _resolveCopyPicture(item, info.preferred_picture_uri);
+                else
+                    _markCopyInfoSettled(key);
+            } else {
+                _markCopyInfoSettled(key);
             }
             for (var i = 0; i < waiting.length; i++)
                 waiting[i](info);
