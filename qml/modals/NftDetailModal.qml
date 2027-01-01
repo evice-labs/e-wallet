@@ -51,6 +51,13 @@ ModalOverlay {
         }
     }
 
+    onIsFlippedChanged: {
+        if (visible) {
+            frontCanvas.repaint();
+            backCanvas.repaint();
+        }
+    }
+
     signal openNftProof(string collectionId, string programId)
 
     Theme {
@@ -67,12 +74,24 @@ ModalOverlay {
         });
     }
 
-    // The copy's own picture comes after the collection's.
+    function _syncResolvedMedia() {
+        if (!modal.nftItem || !modal.nftStore)
+            return;
+        modal.resolvedMedia = modal.nftStore.getResolvedMedia(modal.nftItem);
+        if (modal.visible) {
+            frontCanvas.repaint();
+            backCanvas.repaint();
+        }
+    }
+
+    // The copy's own picture comes after the collection's, and Logos Storage resolves asynchronously.
     Connections {
         target: modal.nftStore
         function onCopyMediaByKeyChanged() {
-            if (modal.nftItem)
-                modal.resolvedMedia = modal.nftStore.getResolvedMedia(modal.nftItem);
+            modal._syncResolvedMedia();
+        }
+        function onResolvedMediaByKeyChanged() {
+            modal._syncResolvedMedia();
         }
     }
 
@@ -280,7 +299,8 @@ ModalOverlay {
                                     RasterCanvasImage {
                                         id: frontCanvas
                                         anchors.fill: parent
-                                        visible: flipStage.flipAngle <= 90
+                                        visible: true
+                                        opacity: flipStage.flipAngle <= 90 ? 1.0 : 0.0
                                         preview: modal.frontImagePreview
                                         coverMode: false
                                     }
@@ -288,13 +308,14 @@ ModalOverlay {
                                     RasterCanvasImage {
                                         id: backCanvas
                                         anchors.fill: parent
-                                        visible: modal.hasBackImage && flipStage.flipAngle > 90
+                                        visible: modal.hasBackImage
+                                        opacity: (modal.hasBackImage && flipStage.flipAngle > 90) ? 1.0 : 0.0
                                         preview: modal.backImagePreview
                                         coverMode: false
 
                                         transform: Rotation {
-                                            origin.x: width / 2
-                                            origin.y: height / 2
+                                            origin.x: backCanvas.width / 2
+                                            origin.y: backCanvas.height / 2
                                             axis {
                                                 x: 0
                                                 y: 1
@@ -329,12 +350,37 @@ ModalOverlay {
                                     font.weight: Font.Bold
                                 }
 
-                                Button {
-                                    text: modal.isFlipped ? "Flip to Front" : "Flip to Back"
-                                    isFlat: true
-                                    isCompact: true
+                                Item {
                                     visible: modal.hasBackImage
-                                    onClicked: modal.isFlipped = !modal.isFlipped
+                                    implicitWidth: flipBtnLabel.implicitWidth
+                                    implicitHeight: 24
+
+                                    Text {
+                                        id: flipBtnLabel
+                                        anchors.top: parent.top
+                                        text: modal.isFlipped ? "Flip to Front" : "Flip to Back"
+                                        color: flipBtnMouse.containsMouse ? theme.textPrimary : theme.textSecondary
+                                        font.family: theme.fontFamily
+                                        font.pixelSize: theme.fontSizeSmall
+                                        font.weight: Font.DemiBold
+                                    }
+
+                                    Rectangle {
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.bottom: parent.bottom
+                                        height: 2
+                                        radius: 1
+                                        color: flipBtnMouse.containsMouse ? theme.textPrimary : theme.borderActive
+                                    }
+
+                                    MouseArea {
+                                        id: flipBtnMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: modal.isFlipped = !modal.isFlipped
+                                    }
                                 }
                             }
 

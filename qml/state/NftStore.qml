@@ -390,6 +390,7 @@ Item {
                     merged.image_preview = ingAsset.preview || null;
                     merged.image_mime_type = ingAsset.mime_type ? String(ingAsset.mime_type) : "";
                     merged.image_size_bytes = Number(ingAsset.size_bytes || 0);
+                    _storeResolvedMedia(itemKey, merged);
                 } else {
                     merged.image_status = "fetch_failed";
                     merged.error = (ingAsset && ingAsset.error) ? String(ingAsset.error) : "Failed ingesting staged artwork";
@@ -399,6 +400,21 @@ Item {
         });
     }
 
+    function _isResolvedMediaComplete(mediaObj) {
+        if (!mediaObj)
+            return false;
+        var st = String(mediaObj.status || "");
+        if (st !== "resolved" && st !== "cached")
+            return false;
+        var imgSt = String(mediaObj.image_status || "");
+        var backSt = String(mediaObj.back_image_status || "");
+        if (imgSt === "requires_storage_module" || imgSt === "fetch_failed")
+            return false;
+        if (backSt === "requires_storage_module" || backSt === "fetch_failed")
+            return false;
+        return true;
+    }
+
     function resolveMetadataForItem(item, forceRefresh, callback) {
         if (!bridge || !item)
             return;
@@ -406,7 +422,7 @@ Item {
         if (!uri)
             return;
         var key = mediaKeyForItem(item);
-        if (!forceRefresh && resolvedMediaByKey[key]) {
+        if (!forceRefresh && _isResolvedMediaComplete(resolvedMediaByKey[key])) {
             if (callback)
                 callback(resolvedMediaByKey[key]);
             return;
@@ -900,7 +916,7 @@ Item {
 
     Timer {
         id: claimConfirmRefreshTimer
-        interval: 2000
+        interval: 2500
         repeat: false
         property string pendingTxHash: ""
         property int attempts: 0
@@ -911,10 +927,11 @@ Item {
             attempts++;
             bridge.invoke("getTransactionStatus", [txHash], function (stRes) {
                 var status = (stRes && stRes.ok && stRes.status) ? String(stRes.status).toLowerCase() : "";
-                if (status === "confirmed" || status === "finalized" || status === "applied" || status === "failed" || status === "reverted" || attempts >= 20) {
+                if (status === "confirmed" || status === "finalized" || status === "applied" || status === "failed" || status === "reverted" || attempts >= 48) {
                     claimConfirmRefreshTimer.pendingTxHash = "";
                     claimConfirmRefreshTimer.attempts = 0;
                     nftStore.refreshCollections();
+                    nftStore.refreshMintCollections();
                     nftStore.refreshPendingCredits();
                     if (accountStore)
                         accountStore.refreshAccounts();
@@ -972,7 +989,7 @@ Item {
                     bridge.invoke("submitApprovalDecision", [reqId, 1], function () {
                         _pollRequestCompletion(reqId, false, function (doneRes) {
                             if (doneRes && doneRes.ok && doneRes.tx_hash) {
-                                if (autoCreated)
+                                if (autoCreated || (nftStore.scopeFilter === "active" && claimedHolding.length > 0 && claimedHolding !== nftStore._activeFilterId()))
                                     nftStore.scopeFilter = "all";
                                 nftStore.nftClaimSuccess(doneRes.tx_hash, cleanColName || nftStore.shortId(claimedDef), claimedHolding, cleanPayer, claimedDef);
                                 nftStore._watchClaimConfirmation(doneRes.tx_hash);
