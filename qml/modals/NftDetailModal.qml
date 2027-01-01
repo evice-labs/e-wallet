@@ -68,9 +68,9 @@ ModalOverlay {
         if (!modal.nftItem || !modal.nftStore)
             return;
         var item = modal.nftItem;
-        modal.nftStore.resolveMetadataForItem(item, false, function (res) {
+        modal.nftStore.resolveMetadataForItem(item, false, function () {
             if (modal.nftItem === item)
-                modal.resolvedMedia = modal.nftStore.getResolvedMedia(item) || res;
+                modal.resolvedMedia = modal.nftStore.getResolvedMedia(item);
         });
     }
 
@@ -88,6 +88,9 @@ ModalOverlay {
     Connections {
         target: modal.nftStore
         function onCopyMediaByKeyChanged() {
+            modal._syncResolvedMedia();
+        }
+        function onCopyInfoSettledChanged() {
             modal._syncResolvedMedia();
         }
         function onResolvedMediaByKeyChanged() {
