@@ -44,8 +44,12 @@ ModalOverlay {
         return (w > 0 && h > 0) ? (h / w) : 1.0;
     }
 
-    readonly property real stageHeight: Math.max(200, Math.min(340, Math.round(300 * modal.previewAspectRatio)))
-    readonly property real stageWidth: Math.min(460, Math.max(180, Math.round(stageHeight / Math.max(0.25, modal.previewAspectRatio))))
+    onVisibleChanged: {
+        if (visible) {
+            frontCanvas.repaint();
+            backCanvas.repaint();
+        }
+    }
 
     signal openNftProof(string collectionId, string programId)
 
@@ -227,7 +231,7 @@ ModalOverlay {
                             detail: ""
                         }
                         Layout.fillWidth: true
-                        implicitHeight: metaBoxCol.implicitHeight + 16
+                        implicitHeight: metaBoxCol.implicitHeight + (metaBox.metaInfo.isHealthy ? 0 : 16)
                         radius: theme.radiusSmall
                         color: metaInfo.isHealthy ? "transparent" : Qt.rgba(theme.accentOrange.r, theme.accentOrange.g, theme.accentOrange.b, 0.12)
                         border.width: metaInfo.isHealthy ? 0 : 1
@@ -236,17 +240,16 @@ ModalOverlay {
                         ColumnLayout {
                             id: metaBoxCol
                             anchors.fill: parent
-                            anchors.margins: 8
+                            anchors.margins: metaBox.metaInfo.isHealthy ? 0 : 8
                             spacing: 6
 
                             Item {
                                 id: flipStage
                                 visible: !!(modal.frontImagePreview && Number(modal.frontImagePreview.width) > 0)
-                                Layout.alignment: Qt.AlignHCenter
+                                Layout.fillWidth: true
                                 Layout.topMargin: 10
                                 Layout.bottomMargin: 10
-                                Layout.preferredWidth: modal.stageWidth
-                                Layout.preferredHeight: modal.stageHeight
+                                Layout.preferredHeight: Math.max(200, Math.min(560, Math.round((width > 0 ? width : 468) * modal.previewAspectRatio)))
 
                                 property real flipAngle: modal.isFlipped ? 180 : 0
 
@@ -275,6 +278,7 @@ ModalOverlay {
                                     clip: true
 
                                     RasterCanvasImage {
+                                        id: frontCanvas
                                         anchors.fill: parent
                                         visible: flipStage.flipAngle <= 90
                                         preview: modal.frontImagePreview
@@ -282,6 +286,7 @@ ModalOverlay {
                                     }
 
                                     RasterCanvasImage {
+                                        id: backCanvas
                                         anchors.fill: parent
                                         visible: modal.hasBackImage && flipStage.flipAngle > 90
                                         preview: modal.backImagePreview

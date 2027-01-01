@@ -86,8 +86,17 @@ Item {
         canvas.requestPaint();
     }
 
+    function repaint() {
+        if (root.hasImage && canvas.available)
+            canvas.requestPaint();
+    }
+
     onPreviewChanged: _syncPreview()
-    onCoverModeChanged: canvas.requestPaint()
+    onCoverModeChanged: repaint()
+    onVisibleChanged: {
+        if (visible && root.hasImage)
+            canvas.requestPaint();
+    }
     Component.onCompleted: _syncPreview()
 
     Canvas {
@@ -95,6 +104,14 @@ Item {
         anchors.fill: parent
         visible: root.hasImage
 
+        onAvailableChanged: {
+            if (available && root.hasImage)
+                requestPaint();
+        }
+        onVisibleChanged: {
+            if (visible && available && root.hasImage)
+                requestPaint();
+        }
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
 
