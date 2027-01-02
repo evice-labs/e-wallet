@@ -56,8 +56,6 @@ ModalOverlay {
         var st = txData.status;
         if (st === "Pending")
             return theme.accentOrange;
-        if (st === "NFT Claim")
-            return theme.statusSuccess;
         if (st === "NFT" || st === "NFT Init")
             return theme.accentCyan;
         if (st === "Channel Bridge")
@@ -124,8 +122,6 @@ ModalOverlay {
         }
 
         var st = (txData.status || "").toLowerCase();
-        if (st === "nft claim")
-            return "Mint Program ➝ Public";
         if (st === "channel bridge")
             return "Logos L1 ➝ LEZ Channel";
         if (st === "shield")

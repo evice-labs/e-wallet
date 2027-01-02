@@ -58,8 +58,11 @@ Rectangle {
         var text = String(msg || "").trim();
         if (!text)
             return;
+        var nextLevel = lvl ? String(lvl) : "info";
+        if ((nextLevel === "error" || nextLevel === "warning") && toast.bridge && typeof toast.bridge.formatConciseError === "function")
+            text = toast.bridge.formatConciseError(text);
         toast.message = text;
-        toast.level = lvl ? String(lvl) : "info";
+        toast.level = nextLevel;
         toast.active = true;
         dismissTimer.restart();
     }

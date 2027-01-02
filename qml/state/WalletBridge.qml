@@ -36,6 +36,18 @@ Item {
     signal walletStateChanged
     signal toastRequested(string message, string level)
 
+    function formatConciseError(reason) {
+        var msg = String(reason || "Execution failed").trim();
+        msg = msg.replace(/\b(SequencerClientError|InvalidArgument|Internal|NameResolutionError|WalletError)\("((?:\\.|[^"\\])*)"\)/g, function (_, _variant, inner) {
+            return inner.replace(/\\"/g, "\"").replace(/\\\\/g, "\\");
+        });
+        msg = msg.replace(/\b(SequencerClientError|InvalidArgument|Internal|NameResolutionError|WalletError)\(([^)]*)\)/g, "$2");
+        msg = msg.replace(/^"|"$/g, "").replace(/(?:Refused against the head state|Refused by the mempool|Program violated execution rules|Invalid native transfer|Invalid input|Invalid argument):\s*/gi, "").replace(/\b([1-9A-HJ-NP-Za-km-z]{32,})\b/g, function (id) {
+            return id.substring(0, 6) + "..." + id.substring(id.length - 4);
+        }).replace(/\s+/g, " ").trim();
+        return msg.length > 0 ? msg : "Execution failed";
+    }
+
     Component.onCompleted: {
         checkStatus();
     }

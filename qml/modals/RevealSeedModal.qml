@@ -221,13 +221,13 @@ ModalOverlay {
             } else {
                 var raw = (res && res.error) ? String(res.error) : "";
                 if (raw.indexOf("InvalidPassword") !== -1) {
-                    modal.errorMessage = "Incorrect master passphrase. Please try again.";
+                    modal.errorMessage = "Incorrect master password.";
                 } else if (raw.indexOf("SeedVaultNotFound") !== -1) {
-                    modal.errorMessage = "This keystore was created before encrypted recovery phrase storage was added. Back up wallet_storage.json instead.";
+                    modal.errorMessage = "No saved seed vault. Back up wallet_storage.json.";
                 } else if (raw.indexOf("WalletLocked") !== -1) {
-                    modal.errorMessage = "Wallet is locked. Please unlock your vault first.";
+                    modal.errorMessage = "Wallet is locked. Unlock first.";
                 } else {
-                    modal.errorMessage = raw || "Failed to decrypt recovery phrase";
+                    modal.errorMessage = (modal.bridge && raw) ? modal.bridge.formatConciseError(raw) : (raw || "Failed to decrypt recovery phrase");
                 }
             }
         });

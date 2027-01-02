@@ -17,14 +17,80 @@ ModalOverlay {
     property var resolvedMedia: null
     property var copyInfo: null
     property bool isFlipped: false
+    property bool defCopied: false
+    property bool _scrollToBottomPending: false
     property string errorMessage: ""
     property string statusMessage: ""
 
+    function _scrollToBottomNow() {
+        var targetY = Math.max(0, detailScroll.contentHeight - detailScroll.height);
+        if (detailScroll.contentY < targetY) {
+            detailScrollAnim.stop();
+            detailScrollAnim.from = detailScroll.contentY;
+            detailScrollAnim.to = targetY;
+            detailScrollAnim.start();
+        }
+    }
+
+    function requestScrollToMessages() {
+        if (!modal.visible)
+            return;
+        modal._scrollToBottomPending = true;
+        Qt.callLater(function () {
+            if (modal._scrollToBottomPending && modal.visible) {
+                modal._scrollToBottomNow();
+                modal._scrollToBottomPending = false;
+            }
+        });
+    }
+
+    NumberAnimation {
+        id: detailScrollAnim
+        target: detailScroll
+        property: "contentY"
+        duration: 180
+        easing.type: Easing.OutCubic
+    }
+
+    TextEdit {
+        id: copyHelper
+        visible: false
+    }
+
+    Timer {
+        id: defCopyTimer
+        interval: 2000
+        repeat: false
+        onTriggered: modal.defCopied = false
+    }
+
+    function copyCollectionDefinition() {
+        var defId = modal.nftItem ? String(modal.nftItem.definition_id || "").trim() : "";
+        if (!defId)
+            return;
+        copyHelper.text = defId;
+        copyHelper.selectAll();
+        copyHelper.copy();
+        modal.defCopied = true;
+        defCopyTimer.restart();
+    }
+
     onErrorMessageChanged: {
-        if (errorMessage.length > 0)
+        if (errorMessage.length > 0) {
             errorMessageTimer.restart();
-        else
+            modal.requestScrollToMessages();
+        } else {
             errorMessageTimer.stop();
+            if (statusMessage.length === 0)
+                modal._scrollToBottomPending = false;
+        }
+    }
+
+    onStatusMessageChanged: {
+        if (statusMessage.length > 0)
+            modal.requestScrollToMessages();
+        else if (errorMessage.length === 0)
+            modal._scrollToBottomPending = false;
     }
 
     Timer {
@@ -34,6 +100,56 @@ ModalOverlay {
         onTriggered: modal.errorMessage = ""
     }
 
+    readonly property var mintCollection: (modal.nftStore && modal.nftItem) ? modal.nftStore.getMintCollectionByDefinition(modal.nftItem.definition_id) : null
+    readonly property string parsedAssetName: (modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.name) ? String(modal.resolvedMedia.parsed_metadata.name).trim() : ""
+    readonly property bool showDistinctAssetName: modal.parsedAssetName.length > 0 && modal.parsedAssetName.toLowerCase() !== String((modal.nftItem && modal.nftItem.collection_name) || "").trim().toLowerCase()
+    readonly property string displayDescription: {
+        var jsonDesc = (modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.description) ? String(modal.resolvedMedia.parsed_metadata.description).trim() : "";
+        if (jsonDesc.length > 0)
+            return jsonDesc;
+        return (modal.mintCollection && modal.mintCollection.description) ? String(modal.mintCollection.description).trim() : "";
+    }
+    readonly property string editionSupplyLabel: {
+        if (!modal.copyInfo || !(modal.copyInfo.copy_number > 0))
+            return "";
+        var totalCopies = (modal.mintCollection && modal.mintCollection.copies) ? String(modal.mintCollection.copies).trim() : "";
+        var hasValidSupply = totalCopies.length <= 12 && /^[1-9][0-9]*$/.test(totalCopies);
+        var label = "Edition #" + modal.copyInfo.copy_number + (hasValidSupply ? (" of " + totalCopies) : "");
+        if (modal.copyInfo.game_name)
+            label += "  •  " + modal.copyInfo.game_name;
+        return label;
+    }
+    readonly property var detailTraits: {
+        var out = [];
+        if (modal.copyInfo && Array.isArray(modal.copyInfo.rows)) {
+            for (var i = 0; i < modal.copyInfo.rows.length; i++) {
+                var row = modal.copyInfo.rows[i];
+                var rLabel = String((row && row[0]) || "").trim();
+                var rVal = (row && row[1] !== null && row[1] !== undefined) ? String(row[1]).trim() : "";
+                if (!rLabel && !rVal)
+                    continue;
+                out.push({
+                    label: rLabel,
+                    value: rVal
+                });
+            }
+        }
+        var attrs = (modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && Array.isArray(modal.resolvedMedia.parsed_metadata.attributes)) ? modal.resolvedMedia.parsed_metadata.attributes : [];
+        for (var j = 0; j < attrs.length; j++) {
+            var attr = attrs[j];
+            if (!attr)
+                continue;
+            var aLabel = String(attr.trait_type || "").trim();
+            var aVal = (attr.value !== null && attr.value !== undefined) ? String(attr.value).trim() : "";
+            if (!aLabel && !aVal)
+                continue;
+            out.push({
+                label: aLabel,
+                value: aVal
+            });
+        }
+        return out;
+    }
     readonly property var frontImagePreview: (modal.resolvedMedia && modal.resolvedMedia.image_preview) ? modal.resolvedMedia.image_preview : null
     readonly property var backImagePreview: (modal.resolvedMedia && modal.resolvedMedia.back_image_preview) ? modal.resolvedMedia.back_image_preview : null
     readonly property bool hasBackImage: !!(backImagePreview && Number(backImagePreview.width) > 0 && Number(backImagePreview.height) > 0)
@@ -48,6 +164,11 @@ ModalOverlay {
         if (visible) {
             frontCanvas.repaint();
             backCanvas.repaint();
+        } else {
+            detailScrollAnim.stop();
+            defCopyTimer.stop();
+            modal._scrollToBottomPending = false;
+            modal.defCopied = false;
         }
     }
 
@@ -103,6 +224,10 @@ ModalOverlay {
         modal.resolvedMedia = modal.nftStore ? modal.nftStore.getResolvedMedia(item) : null;
         modal.copyInfo = modal.nftStore ? modal.nftStore.getCopyInfo(item) : null;
         modal.isFlipped = false;
+        modal.defCopied = false;
+        modal._scrollToBottomPending = false;
+        defCopyTimer.stop();
+        detailScrollAnim.stop();
         modal.errorMessage = "";
         modal.statusMessage = "";
         recipientInput.text = "";
@@ -110,6 +235,8 @@ ModalOverlay {
         open();
         refreshMedia();
         if (modal.nftStore) {
+            if ((!Array.isArray(modal.nftStore.mintCollections) || modal.nftStore.mintCollections.length === 0) && !modal.nftStore.isLoadingMintCollections)
+                modal.nftStore.refreshMintCollections();
             modal.nftStore.fetchMintedCopyInfo(item, function (info) {
                 if (modal.nftItem === item)
                     modal.copyInfo = info;
@@ -138,18 +265,18 @@ ModalOverlay {
             return;
         var dest = recipientInput.text.trim();
         if (!dest) {
-            modal.errorMessage = "Recipient address, npk:vpk keys, or .lez name is required.";
+            modal.errorMessage = "Recipient is required.";
             return;
         }
         modal.errorMessage = "";
-        modal.statusMessage = "Submitting NFT transfer...";
+        modal.statusMessage = "Sending NFT...";
         modal.nftStore.transferNft(modal.nftItem.holding_account_id, modal.nftItem.privacy, dest, modal.nftItem.nft_program_id, modal.nftItem.definition_id, function (res) {
             if (res && res.ok) {
                 modal.statusMessage = "";
                 modal.close();
             } else {
                 modal.statusMessage = "";
-                modal.errorMessage = (res && res.error) ? String(res.error) : "NFT transfer failed";
+                modal.errorMessage = modal.nftStore.formatError(res && res.error, "NFT transfer failed");
             }
         });
     }
@@ -166,6 +293,14 @@ ModalOverlay {
             contentHeight: detailCol.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
+            onMovementStarted: {
+                detailScrollAnim.stop();
+                modal._scrollToBottomPending = false;
+            }
+            onContentHeightChanged: {
+                if (modal._scrollToBottomPending && modal.visible)
+                    modal._scrollToBottomNow();
+            }
 
             ColumnLayout {
                 id: detailCol
@@ -216,13 +351,45 @@ ModalOverlay {
                         }
                     }
 
-                    Text {
+                    RowLayout {
                         Layout.fillWidth: true
-                        text: "Collection Definition: " + (modal.nftItem ? modal.nftItem.definition_id : "-")
-                        color: theme.textSecondary
-                        font.family: theme.fontMono
-                        font.pixelSize: theme.fontSizeSmall
-                        elide: Text.ElideMiddle
+                        spacing: 6
+
+                        Text {
+                            text: "Collection Definition:"
+                            color: theme.textSecondary
+                            font.family: theme.fontMono
+                            font.pixelSize: theme.fontSizeSmall
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: (modal.nftItem && modal.nftItem.definition_id) ? String(modal.nftItem.definition_id) : "-"
+                            textFormat: Text.PlainText
+                            color: defCopyMouse.containsMouse ? theme.textPrimary : theme.textSecondary
+                            font.family: theme.fontMono
+                            font.pixelSize: theme.fontSizeSmall
+                            font.underline: !!(modal.nftItem && modal.nftItem.definition_id)
+                            elide: Text.ElideMiddle
+
+                            MouseArea {
+                                id: defCopyMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                enabled: !!(modal.nftItem && modal.nftItem.definition_id)
+                                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                onClicked: modal.copyCollectionDefinition()
+                            }
+                        }
+
+                        Text {
+                            visible: modal.defCopied
+                            text: "Copied!"
+                            color: theme.statusSuccess
+                            font.family: theme.fontMono
+                            font.pixelSize: theme.fontSizeTiny
+                            font.weight: Font.DemiBold
+                        }
                     }
 
                     Text {
@@ -387,16 +554,16 @@ ModalOverlay {
                                 }
                             }
 
-                            // Edition number / prompt / game note from verified mint copy record
+                            // Edition number / prompt from verified mint copy record
                             ColumnLayout {
-                                visible: !!modal.copyInfo
+                                visible: !!modal.copyInfo && (modal.editionSupplyLabel.length > 0 || !!(modal.copyInfo.prompt) || !!(modal.copyInfo.is_drawn_from_prompt && !modal.copyInfo.preferred_picture_uri))
                                 Layout.fillWidth: true
                                 spacing: 4
 
                                 Text {
-                                    visible: !!(modal.copyInfo && modal.copyInfo.copy_number > 0)
+                                    visible: modal.editionSupplyLabel.length > 0
                                     Layout.fillWidth: true
-                                    text: modal.copyInfo ? ("Edition #" + modal.copyInfo.copy_number + (modal.copyInfo.game_name ? ("  •  " + modal.copyInfo.game_name) : "")) : ""
+                                    text: modal.editionSupplyLabel
                                     textFormat: Text.PlainText
                                     color: theme.accentCyan
                                     font.family: theme.fontMono
@@ -424,32 +591,6 @@ ModalOverlay {
                                     font.pixelSize: theme.fontSizeTiny
                                     wrapMode: Text.WordWrap
                                 }
-
-                                Flow {
-                                    visible: !!(modal.copyInfo && Array.isArray(modal.copyInfo.rows) && modal.copyInfo.rows.length > 0)
-                                    Layout.fillWidth: true
-                                    spacing: 6
-
-                                    Repeater {
-                                        model: (modal.copyInfo && Array.isArray(modal.copyInfo.rows)) ? modal.copyInfo.rows : []
-                                        delegate: Rectangle {
-                                            implicitHeight: copyRowText.implicitHeight + 8
-                                            implicitWidth: copyRowText.implicitWidth + 14
-                                            radius: theme.radiusTiny
-                                            color: theme.bgSurfaceElevated
-
-                                            Text {
-                                                id: copyRowText
-                                                anchors.centerIn: parent
-                                                text: String(modelData[0] || "") + ": " + String(modelData[1] || "")
-                                                textFormat: Text.PlainText
-                                                color: theme.textPrimary
-                                                font.family: theme.fontMono
-                                                font.pixelSize: theme.fontSizeTiny
-                                            }
-                                        }
-                                    }
-                                }
                             }
 
                             Text {
@@ -464,9 +605,9 @@ ModalOverlay {
                             }
 
                             Text {
-                                visible: !!(modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.name)
+                                visible: modal.showDistinctAssetName
                                 Layout.fillWidth: true
-                                text: (modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.name) ? ("Asset Name: " + modal.resolvedMedia.parsed_metadata.name) : ""
+                                text: modal.showDistinctAssetName ? ("Asset Name: " + modal.parsedAssetName) : ""
                                 textFormat: Text.PlainText
                                 color: theme.textPrimary
                                 font.family: theme.fontFamily
@@ -476,9 +617,9 @@ ModalOverlay {
                             }
 
                             Text {
-                                visible: !!(modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.description)
+                                visible: modal.displayDescription.length > 0
                                 Layout.fillWidth: true
-                                text: (modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.description) ? String(modal.resolvedMedia.parsed_metadata.description) : ""
+                                text: modal.displayDescription
                                 textFormat: Text.PlainText
                                 color: theme.textSecondary
                                 font.family: theme.fontFamily
@@ -487,22 +628,22 @@ ModalOverlay {
                             }
 
                             Flow {
-                                visible: !!(modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.attributes && modal.resolvedMedia.parsed_metadata.attributes.length > 0)
+                                visible: modal.detailTraits.length > 0
                                 Layout.fillWidth: true
                                 spacing: 6
 
                                 Repeater {
-                                    model: (modal.resolvedMedia && modal.resolvedMedia.parsed_metadata && modal.resolvedMedia.parsed_metadata.attributes) ? modal.resolvedMedia.parsed_metadata.attributes : []
+                                    model: modal.detailTraits
                                     delegate: Rectangle {
-                                        implicitHeight: attrText.implicitHeight + 8
-                                        implicitWidth: attrText.implicitWidth + 14
+                                        implicitHeight: traitText.implicitHeight + 8
+                                        implicitWidth: traitText.implicitWidth + 14
                                         radius: theme.radiusTiny
                                         color: theme.bgSurfaceElevated
 
                                         Text {
-                                            id: attrText
+                                            id: traitText
                                             anchors.centerIn: parent
-                                            text: String(modelData.trait_type || "") + ": " + String(modelData.value !== undefined ? modelData.value : "")
+                                            text: modelData.label ? (modelData.label + ": " + modelData.value) : modelData.value
                                             textFormat: Text.PlainText
                                             color: theme.textPrimary
                                             font.family: theme.fontMono

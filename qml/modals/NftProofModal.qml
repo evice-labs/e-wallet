@@ -17,12 +17,62 @@ ModalOverlay {
     property string errorMessage: ""
     property string statusMessage: ""
     property string copyStatus: ""
+    property bool _scrollToBottomPending: false
+
+    function _scrollToBottomNow() {
+        var targetY = Math.max(0, proofScroll.contentHeight - proofScroll.height);
+        if (proofScroll.contentY < targetY) {
+            proofScrollAnim.stop();
+            proofScrollAnim.from = proofScroll.contentY;
+            proofScrollAnim.to = targetY;
+            proofScrollAnim.start();
+        }
+    }
+
+    function requestScrollToMessages() {
+        if (!modal.visible)
+            return;
+        modal._scrollToBottomPending = true;
+        Qt.callLater(function () {
+            if (modal._scrollToBottomPending && modal.visible) {
+                modal._scrollToBottomNow();
+                modal._scrollToBottomPending = false;
+            }
+        });
+    }
+
+    NumberAnimation {
+        id: proofScrollAnim
+        target: proofScroll
+        property: "contentY"
+        duration: 180
+        easing.type: Easing.OutCubic
+    }
 
     onErrorMessageChanged: {
-        if (errorMessage.length > 0)
+        if (errorMessage.length > 0) {
             errorMessageTimer.restart();
-        else
+            modal.requestScrollToMessages();
+        } else {
             errorMessageTimer.stop();
+            if (statusMessage.length === 0)
+                modal._scrollToBottomPending = false;
+        }
+    }
+
+    onStatusMessageChanged: {
+        if (statusMessage.length > 0)
+            modal.requestScrollToMessages();
+        else if (errorMessage.length === 0)
+            modal._scrollToBottomPending = false;
+    }
+
+    onVisibleChanged: {
+        if (!visible) {
+            proofScrollAnim.stop();
+            copyResetTimer.stop();
+            modal._scrollToBottomPending = false;
+        }
     }
 
     Timer {
@@ -104,7 +154,7 @@ ModalOverlay {
                 modal.memberKeyResult = res;
             } else {
                 modal.memberKeyResult = null;
-                modal.errorMessage = (res && res.error) ? String(res.error) : "Failed to derive member key";
+                modal.errorMessage = modal.nftStore.formatError(res && res.error, "Failed to derive member key");
             }
         });
     }
@@ -158,7 +208,7 @@ ModalOverlay {
                 };
             } else {
                 var codePrefix = (res && res.code) ? ("[" + res.code + "] ") : "";
-                modal.errorMessage = codePrefix + ((res && res.error) ? String(res.error) : "Proof generation failed");
+                modal.errorMessage = codePrefix + modal.nftStore.formatError(res && res.error, "Proof generation failed");
             }
         });
     }
@@ -221,7 +271,7 @@ ModalOverlay {
                 modal.verifyOutcome = res;
             } else {
                 modal.verifyOutcome = null;
-                modal.errorMessage = (res && res.error) ? String(res.error) : "Verification call failed";
+                modal.errorMessage = modal.nftStore.formatError(res && res.error, "Verification call failed");
             }
         });
     }
@@ -238,6 +288,14 @@ ModalOverlay {
             contentHeight: proofCol.implicitHeight
             clip: true
             boundsBehavior: Flickable.StopAtBounds
+            onMovementStarted: {
+                proofScrollAnim.stop();
+                modal._scrollToBottomPending = false;
+            }
+            onContentHeightChanged: {
+                if (modal._scrollToBottomPending && modal.visible)
+                    modal._scrollToBottomNow();
+            }
 
             TapHandler {
                 onTapped: modal.forceActiveFocus()

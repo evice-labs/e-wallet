@@ -46,21 +46,50 @@ Rectangle {
         bridge: bridge
         accountStore: accountStore
         storageBridge: storageBridge
-        onNftTransferSuccess: (txHash, detail, destination, routeStr) => {
-            var activeId = (accountStore.activeAccount && accountStore.activeAccount.account_id) ? accountStore.activeAccount.account_id : "";
-            dashboardWorkspace.ledgerView.addActivity(destination, "NFT", "Transfers", "1 NFT", detail, false, txHash, "275,640", "Pending", routeStr, activeId, "10,000,000", activeId, destination);
+        onNftTransferSuccess: (txHash, detail, destination, routeStr, fromAccount, definitionId) => {
+            var cleanSender = nftStore.cleanAccountId(fromAccount || ((accountStore.activeAccount && accountStore.activeAccount.account_id) ? accountStore.activeAccount.account_id : ""));
+            var cleanDest = nftStore.cleanAccountId(destination);
+            var destAccount = null;
+            if (accountStore && Array.isArray(accountStore.accounts)) {
+                for (var a = 0; a < accountStore.accounts.length; a++) {
+                    var rAcc = accountStore.accounts[a];
+                    if (!rAcc || !rAcc.account_id)
+                        continue;
+                    var rId = String(rAcc.account_id).trim();
+                    if (rId === cleanSender)
+                        continue;
+                    var matchPub = rId === cleanDest || (rAcc.public_key && String(rAcc.public_key).toLowerCase() === cleanDest.toLowerCase());
+                    var matchPriv = rAcc.private_receive_keys && String(rAcc.private_receive_keys).toLowerCase() === cleanDest.toLowerCase();
+                    if (matchPub || matchPriv) {
+                        destAccount = rAcc;
+                        break;
+                    }
+                }
+            }
+            var resolvedRoute = routeStr;
+            if (destAccount && routeStr.indexOf("NFT Recipient") !== -1)
+                resolvedRoute = routeStr.replace("NFT Recipient", destAccount.is_private ? "Private" : "Public");
+            dashboardWorkspace.ledgerView.addActivity(destination, "NFT", "Transfers", "1 NFT", detail, false, txHash, "275,640", "Pending", resolvedRoute, cleanSender, "10,000,000", cleanSender, destAccount ? destAccount.account_id : destination);
+            if (destAccount) {
+                dashboardWorkspace.ledgerView.addActivity(cleanSender, "NFT", "Transfers", "+1 NFT", "Receive (" + nftStore.shortId(definitionId) + ")", true, txHash, "0 (Paid by Sender)", "Pending", resolvedRoute, destAccount.account_id, "0", cleanSender, destAccount.account_id);
+            }
+        }
+        onNftReceiveSuccess: (txHash, detail, sender, routeStr, recipientAccountId) => {
+            var cleanRec = nftStore.cleanAccountId(recipientAccountId);
+            dashboardWorkspace.ledgerView.addActivity(sender, "NFT", "Transfers", "+1 NFT", detail, true, txHash, "0 (Paid by Sender)", "Pending", routeStr, cleanRec, "0", sender, cleanRec);
         }
         onNftInitSuccess: (txHash, accountId, definitionId) => {
             dashboardWorkspace.ledgerView.addActivity(definitionId, "NFT Init", "Transfers", "0", "Initialize NFT Holding (" + nftStore.shortId(definitionId) + ")", false, txHash, "275,640", "Pending", "Account ➝ NFT Definition", accountId, "10,000,000", accountId, definitionId);
         }
         onNftClaimSuccess: (txHash, collectionName, holdingAccountId, payerAccountId, definitionId) => {
-            var cleanPayer = String(payerAccountId || "").replace(/^public\//i, "").replace(/^private\//i, "").trim();
-            var cleanHolding = String(holdingAccountId || "").replace(/^public\//i, "").replace(/^private\//i, "").trim();
+            var cleanPayer = nftStore.cleanAccountId(payerAccountId);
+            var cleanHolding = nftStore.cleanAccountId(holdingAccountId);
             var sameAccount = cleanPayer === cleanHolding;
-            var detail = "Claim " + collectionName + " (" + nftStore.shortId(cleanHolding) + ")";
-            dashboardWorkspace.ledgerView.addActivity(cleanHolding, "NFT Claim", "Transfers", sameAccount ? "+1 NFT" : "1 NFT", detail, false, txHash, "275,640", "Pending", "Mint Program ➝ Public", cleanPayer, "10,000,000", cleanPayer, cleanHolding);
+            var claimDetail = "Claim " + collectionName + " (" + nftStore.shortId(cleanHolding) + ")";
+            dashboardWorkspace.ledgerView.addActivity(cleanHolding, "NFT", "Transfers", sameAccount ? "+1 NFT" : "1 NFT", claimDetail, false, txHash, "275,640", "Pending", "Mint Program ➝ Public", cleanPayer, "10,000,000", cleanPayer, cleanHolding);
             if (!sameAccount && cleanHolding.length > 0) {
-                dashboardWorkspace.ledgerView.addActivity("Mint Program", "NFT Claim", "Transfers", "+1 NFT", detail, true, txHash, "0 (Paid by Payer)", "Pending", "Mint Program ➝ Public", cleanHolding, "0", "Mint Program", cleanHolding);
+                var recvDetail = "Receive " + collectionName + " (" + nftStore.shortId(cleanHolding) + ")";
+                dashboardWorkspace.ledgerView.addActivity("Mint Program", "NFT", "Transfers", "+1 NFT", recvDetail, true, txHash, "0 (Paid by Payer)", "Pending", "Mint Program ➝ Public", cleanHolding, "0", "Mint Program", cleanHolding);
             }
         }
     }

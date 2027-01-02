@@ -21,18 +21,6 @@ Item {
         id: theme
     }
 
-    function formatConciseError(reason) {
-        var msg = String(reason || "Execution failed").trim();
-        var match = msg.match(/^[A-Za-z0-9_]+\("([\s\S]*)"\)$/);
-        if (match && match[1]) {
-            msg = match[1];
-        } else {
-            msg = msg.replace(/^(SequencerClientError|InvalidArgument|Internal|NameResolutionError|WalletError)\(/, "").replace(/\)$/, "");
-        }
-        msg = msg.replace(/^"|"$/g, "").replace(/^Refused against the head state:\s*Invalid input:\s*/i, "").replace(/^Invalid input:\s*/i, "").trim();
-        return msg.length > 0 ? msg : "Execution failed";
-    }
-
     Connections {
         target: transferCtrl
         function onTransferSuccess(txHash, amount, destination) {
@@ -83,7 +71,7 @@ Item {
         }
         function onTransferFailed(reason) {
             if (bridge)
-                bridge.toastRequested("Transfer failed: " + transferCard.formatConciseError(reason), "error");
+                bridge.toastRequested("Transfer failed: " + bridge.formatConciseError(reason), "error");
         }
         function onRequestUnlock() {
             transferCard.openUnlockModal();

@@ -126,9 +126,11 @@ ModalOverlay {
 
     function openOnTab(tabName) {
         modal.activeTab = (tabName === "claim" || tabName === "init" || tabName === "program") ? tabName : "init";
+        var wasVisible = modal.visible;
         open();
         if (modal.activeTab === "claim") {
-            modal.checkActiveHoldingSlot();
+            if (wasVisible)
+                modal.checkActiveHoldingSlot();
             if (modal.nftStore) {
                 modal.nftStore.refreshMintCollections(function () {
                     if (!modal.selectedCollection && modal.nftStore.mintCollections && modal.nftStore.mintCollections.length > 0) {
@@ -181,7 +183,7 @@ ModalOverlay {
             if (res && res.ok && res.config_id) {
                 modal.selectedCollection = res;
             } else {
-                modal.errorMessage = (res && res.error) ? String(res.error) : "Collection could not be verified on-chain.";
+                modal.errorMessage = modal.nftStore.formatError(res && res.error, "Collection verification failed.");
             }
         });
     }
@@ -219,7 +221,7 @@ ModalOverlay {
             if (doneRes && doneRes.ok) {
                 modal.close();
             } else {
-                modal.errorMessage = (doneRes && doneRes.error) ? String(doneRes.error) : "NFT claim failed";
+                modal.errorMessage = modal.nftStore.formatError(doneRes && doneRes.error, "NFT claim failed");
             }
         });
     }
@@ -242,7 +244,7 @@ ModalOverlay {
             if (res && res.ok) {
                 modal.close();
             } else {
-                modal.errorMessage = (res && res.error) ? String(res.error) : "Failed to initialize holding";
+                modal.errorMessage = modal.nftStore.formatError(res && res.error, "Failed to initialize holding");
             }
         });
     }
@@ -258,7 +260,7 @@ ModalOverlay {
             if (res && res.ok) {
                 modal.close();
             } else {
-                modal.errorMessage = (res && res.error) ? String(res.error) : "Failed to register NFT program";
+                modal.errorMessage = modal.nftStore.formatError(res && res.error, "Failed to register NFT program");
             }
         });
     }
