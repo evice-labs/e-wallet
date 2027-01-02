@@ -13,8 +13,8 @@ All notable changes to the Wallez UI Module are documented in this file.
   - Centralized `WalletBridge.formatConciseError(reason)` across `ToastBanner`, `TransferView`, `NftStore.formatError`, and `RevealSeedModal`, and added animated auto-scroll (`requestScrollToMessages()`) on status/error updates in `NftDetailModal` and `NftProofModal`.
 - **Deleted-Account NFT Filtering & Modal Cleanup (`qml/state/NftStore.qml`, `qml/modals/NftSetupModal.qml`, `README.md`):**
   - Filtered `accountStore.deletedAccounts` out of `NftStore` (`collections`, `nfts`, `pendingCredits`) reactively on `onDeletedAccountsChanged`, removed the duplicate `checkActiveHoldingSlot()` call when opening `NftSetupModal` on the `claim` tab, and synced `README.md`.
-- **Version Bump (`metadata.json`):**
-  - Bumped module version from `0.5.1` to `0.5.2` (pinning `flake.lock` to `e_wallet_core` `v0.5.2` pending core tag).
+- **Version Bump & Core Pin (`metadata.json`, `flake.lock`):**
+  - Pinned `flake.lock` to `e_wallet_core` `v0.5.2` (`73c8177`) and bumped module version from `0.5.1` to `0.5.2`.
 
 ## [v0.5.1] - 2027-01-02
 

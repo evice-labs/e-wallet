@@ -5,11 +5,11 @@
         "logos-module-builder": "logos-module-builder"
       },
       "locked": {
-        "lastModified": 1798826730,
-        "narHash": "sha256-h5iS6exI9C2kSXAEDrNXTHypd4So7RuXWSPz991Qquo=",
+        "lastModified": 1798880446,
+        "narHash": "sha256-D/VSpxBp+ckG7kedetzYPu91Gx88SkfKF23ZrIY0foY=",
         "owner": "evice-labs",
         "repo": "e-wallet-core",
-        "rev": "1236908d88cfb04c9bf9e7afcd14a5396207ba04",
+        "rev": "73c81771c3b3e25bf606aab57a6971ebf9307bdb",
         "type": "github"
       },
       "original": {
