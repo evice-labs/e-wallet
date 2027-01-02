@@ -2,6 +2,20 @@
 
 All notable changes to the Wallez UI Module are documented in this file.
 
+## [v0.5.2] - 2027-01-02
+
+### NFT Detail Alignment, Concise Errors, Unified Activity Status & Hidden-Account Filtering
+- **NFT Detail Alignment & Copyable Definition ID (`qml/modals/NftDetailModal.qml`, `qml/state/NftStore.qml`):**
+  - Added `Edition #<N> of <copies>` + game name subtitle, on-chain `MintStateV3.description` fallback (`displayDescription`) when JSON metadata is absent, hidden duplicate `Asset Name` when matching `collection_name`, unified trait chips (`detailTraits`), preserved `parsed_metadata` inside `getResolvedMedia`, and click-to-copy underlined `Collection Definition:` with `2s` `Copied!` feedback.
+- **Unified `"NFT"` Activity Status & Incoming Receive Tracking (`qml/Main.qml`, `qml/state/NftStore.qml`, `qml/views/ActivityLedgerView.qml`, `qml/modals/TxDetailModal.qml`):**
+  - Standardized `Claim`, `Transfer`, and `Receive` (including intra-wallet recipients and claimed pending private credits) under general status `"NFT"`, removed redundant `"NFT "` prefixes from titles, and added one-time migration of legacy `"NFT Claim"` / `"NFT Transfer ("` entries.
+- **Concise Global Errors & Modal Auto-Scroll (`qml/state/WalletBridge.qml`, `qml/controls/ToastBanner.qml`, `qml/views/TransferView.qml`, `qml/modals/{NftDetailModal,NftProofModal,NftSetupModal,RevealSeedModal}.qml`):**
+  - Centralized `WalletBridge.formatConciseError(reason)` across `ToastBanner`, `TransferView`, `NftStore.formatError`, and `RevealSeedModal`, and added animated auto-scroll (`requestScrollToMessages()`) on status/error updates in `NftDetailModal` and `NftProofModal`.
+- **Deleted-Account NFT Filtering & Modal Cleanup (`qml/state/NftStore.qml`, `qml/modals/NftSetupModal.qml`, `README.md`):**
+  - Filtered `accountStore.deletedAccounts` out of `NftStore` (`collections`, `nfts`, `pendingCredits`) reactively on `onDeletedAccountsChanged`, removed the duplicate `checkActiveHoldingSlot()` call when opening `NftSetupModal` on the `claim` tab, and synced `README.md`.
+- **Version Bump (`metadata.json`):**
+  - Bumped module version from `0.5.1` to `0.5.2` (pinning `flake.lock` to `e_wallet_core` `v0.5.2` pending core tag).
+
 ## [v0.5.1] - 2027-01-02
 
 ### Frameless Redesign, NFT Self-Claim, 3D Flip Viewer, Horizontal Slider & Storage Event Fixes
