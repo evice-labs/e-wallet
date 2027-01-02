@@ -10,6 +10,7 @@ Item {
     property var collections: []
     property var nfts: []
     property var pendingCredits: []
+    property var _rawPendingCredits: []
     property var nftPrograms: []
     property var mintCollections: []
     property bool isLoadingMintCollections: false
@@ -58,9 +59,17 @@ Item {
 
     signal nftsUpdated
     signal mediaPolicyUpdated
-    signal nftTransferSuccess(string txHash, string detail, string destination, string routeStr)
+    signal nftTransferSuccess(string txHash, string detail, string destination, string routeStr, string fromAccount, string definitionId)
+    signal nftReceiveSuccess(string txHash, string detail, string sender, string routeStr, string recipientAccountId)
     signal nftInitSuccess(string txHash, string accountId, string definitionId)
     signal nftClaimSuccess(string txHash, string collectionName, string holdingAccountId, string payerAccountId, string definitionId)
+
+    function formatError(err, fallback) {
+        var raw = String(err || "").trim();
+        if (!raw)
+            return fallback;
+        return (bridge && typeof bridge.formatConciseError === "function") ? bridge.formatConciseError(raw) : raw;
+    }
 
     Connections {
         target: bridge
@@ -71,6 +80,7 @@ Item {
                 nftStore.collections = [];
                 nftStore.nfts = [];
                 nftStore.pendingCredits = [];
+                nftStore._rawPendingCredits = [];
                 nftStore.mintCollections = [];
                 nftStore.copyInfoByKey = ({});
                 nftStore._forgetCopyMedia();
@@ -95,6 +105,30 @@ Item {
                 nftStore.refreshCollections();
             }
         }
+        function onDeletedAccountsChanged() {
+            if (bridge && bridge.isInitialized && !bridge.isLocked) {
+                nftStore.refreshCollections();
+                nftStore.refreshPendingCredits();
+            }
+        }
+    }
+
+    function cleanAccountId(accountId) {
+        return String(accountId || "").replace(/^public\//i, "").replace(/^private\//i, "").replace(/^publickey\//i, "").replace(/^privatekeys\//i, "").trim();
+    }
+
+    function _isHiddenAccount(accountId) {
+        var deleted = (accountStore && Array.isArray(accountStore.deletedAccounts)) ? accountStore.deletedAccounts : [];
+        if (deleted.length === 0)
+            return false;
+        var clean = cleanAccountId(accountId);
+        if (!clean)
+            return false;
+        for (var i = 0; i < deleted.length; i++) {
+            if (cleanAccountId(deleted[i]) === clean)
+                return true;
+        }
+        return false;
     }
 
     function _activeFilterId() {
@@ -256,12 +290,21 @@ Item {
         var key = mediaKeyForItem(item);
         if (!key)
             return null;
-        var copyMedia = copyMediaByKey[copyKeyForItem(item)];
-        if (copyMedia)
+        var colMedia = resolvedMediaByKey[key] || null;
+        var copyMedia = copyMediaByKey[copyKeyForItem(item)] || null;
+        if (copyMedia) {
+            if (colMedia && !copyMedia.parsed_metadata && colMedia.parsed_metadata) {
+                var merged = Object.assign({}, copyMedia);
+                merged.parsed_metadata = colMedia.parsed_metadata;
+                if (!merged.metadata_cached_path && colMedia.metadata_cached_path)
+                    merged.metadata_cached_path = colMedia.metadata_cached_path;
+                return merged;
+            }
             return copyMedia;
+        }
         if (awaitsPerCopyPicture(item))
             return null;
-        return resolvedMediaByKey[key] || null;
+        return colMedia;
     }
 
     function _storeResolvedMedia(key, mediaObj) {
@@ -566,20 +609,42 @@ Item {
             nftStore.isLoading = false;
             nftStore.isSwitchingScope = false;
             if (res && res.ok && Array.isArray(res.collections)) {
-                nftStore.collections = res.collections;
+                var filteredCollections = [];
                 var flat = [];
                 var hasSelected = false;
                 for (var i = 0; i < res.collections.length; i++) {
                     var col = res.collections[i];
-                    if (col.definition_id === nftStore.selectedCollectionId) {
+                    var rawItems = Array.isArray(col.items) ? col.items : [];
+                    var visibleItems = [];
+                    var ownedCount = 0;
+                    var masterCount = 0;
+                    var copyCount = 0;
+                    for (var j = 0; j < rawItems.length; j++) {
+                        var item = rawItems[j];
+                        if (_isHiddenAccount(item && item.holding_account_id))
+                            continue;
+                        visibleItems.push(item);
+                        flat.push(item);
+                        if (item.is_owned)
+                            ownedCount++;
+                        if (item.holding_kind && item.holding_kind.kind === "master")
+                            masterCount++;
+                        else
+                            copyCount++;
+                    }
+                    if (visibleItems.length === 0)
+                        continue;
+                    var updatedCol = Object.assign({}, col);
+                    updatedCol.items = visibleItems;
+                    updatedCol.owned_count = ownedCount;
+                    updatedCol.master_count = masterCount;
+                    updatedCol.copy_count = copyCount;
+                    filteredCollections.push(updatedCol);
+                    if (updatedCol.definition_id === nftStore.selectedCollectionId) {
                         hasSelected = true;
                     }
-                    if (Array.isArray(col.items)) {
-                        for (var j = 0; j < col.items.length; j++) {
-                            flat.push(col.items[j]);
-                        }
-                    }
                 }
+                nftStore.collections = filteredCollections;
                 nftStore.nfts = flat;
                 if (!hasSelected) {
                     nftStore.selectedCollectionId = "";
@@ -598,7 +663,14 @@ Item {
             return;
         bridge.invoke("listPendingNftCredits", [], function (res) {
             if (res && res.ok && Array.isArray(res.credits)) {
-                nftStore.pendingCredits = res.credits;
+                nftStore._rawPendingCredits = res.credits.slice();
+                var visibleCredits = [];
+                for (var i = 0; i < res.credits.length; i++) {
+                    var credit = res.credits[i];
+                    if (!_isHiddenAccount(credit && credit.recipient_account_id))
+                        visibleCredits.push(credit);
+                }
+                nftStore.pendingCredits = visibleCredits;
             }
         });
     }
@@ -606,9 +678,25 @@ Item {
     function claimPendingCredits(callback) {
         if (!bridge || nftStore.isClaiming)
             return;
+        var rawSnapshot = Array.isArray(nftStore._rawPendingCredits) ? nftStore._rawPendingCredits.slice() : [];
         nftStore.isClaiming = true;
         bridge.invoke("claimPendingNftCredits", [], function (res) {
             nftStore.isClaiming = false;
+            if (res && res.ok && Array.isArray(res.tx_hashes)) {
+                var matchedCount = res.tx_hashes.length === rawSnapshot.length;
+                for (var i = 0; i < res.tx_hashes.length; i++) {
+                    var txHash = String(res.tx_hashes[i] || "");
+                    if (!txHash)
+                        continue;
+                    var credit = matchedCount ? rawSnapshot[i] : null;
+                    if (credit && _isHiddenAccount(credit.recipient_account_id))
+                        continue;
+                    var recId = (credit && credit.recipient_account_id) ? String(credit.recipient_account_id) : nftStore._activeFilterId();
+                    var defId = (credit && credit.definition_id) ? String(credit.definition_id) : "";
+                    var detail = defId ? ("Receive (" + nftStore.shortId(defId) + ")") : "Receive Pending NFT";
+                    nftStore.nftReceiveSuccess(txHash, detail, "Unknown Sender", "Pending ➝ Private", recId);
+                }
+            }
             nftStore.refreshCollections();
             nftStore.refreshPendingCredits();
             if (accountStore) {
@@ -750,7 +838,7 @@ Item {
                     var isPrivRoute = (fromPrivacy === "private") || String(toInput || "").toLowerCase().indexOf("private/") === 0 || String(toInput || "").indexOf(":") !== -1;
                     _pollRequestCompletion(reqId, isPrivRoute, function (doneRes) {
                         if (doneRes && doneRes.ok && doneRes.tx_hash) {
-                            nftStore.nftTransferSuccess(doneRes.tx_hash, "NFT Transfer (" + nftStore.shortId(definitionId) + ")", toInput, (fromPrivacy === "private" ? "Private" : "Public") + " ➝ NFT Recipient");
+                            nftStore.nftTransferSuccess(doneRes.tx_hash, "Transfer (" + nftStore.shortId(definitionId) + ")", toInput, (fromPrivacy === "private" ? "Private" : "Public") + " ➝ NFT Recipient", fromAccount, definitionId);
                         }
                         if (callback)
                             callback(doneRes);
@@ -882,6 +970,18 @@ Item {
     function getCopyInfo(item) {
         var key = copyKeyForItem(item);
         return key ? (copyInfoByKey[key] || null) : null;
+    }
+
+    function getMintCollectionByDefinition(definitionId) {
+        var defId = String(definitionId || "").trim();
+        if (!defId || !Array.isArray(nftStore.mintCollections))
+            return null;
+        for (var i = 0; i < nftStore.mintCollections.length; i++) {
+            var col = nftStore.mintCollections[i];
+            if (col && String(col.definition_id || "") === defId)
+                return col;
+        }
+        return null;
     }
 
     function refreshMintCollections(callback) {

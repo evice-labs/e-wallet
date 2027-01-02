@@ -58,6 +58,16 @@ Item {
                 it.receiver = it.name;
                 changed = true;
             }
+            if (it.status === "NFT Claim") {
+                it.status = "NFT";
+                if (it.isIncoming === true && typeof it.detail === "string" && it.detail.indexOf("Claim ") === 0)
+                    it.detail = "Receive " + it.detail.substring(6);
+                changed = true;
+            }
+            if (it.status === "NFT" && typeof it.detail === "string" && it.detail.indexOf("NFT Transfer (") === 0) {
+                it.detail = "Transfer (" + it.detail.substring(14);
+                changed = true;
+            }
             list.push(it);
         }
         if (changed) {
@@ -206,14 +216,15 @@ Item {
         var cat = (item.category || "").toLowerCase();
         var det = (item.detail || "").toLowerCase();
 
-        if (st === "nft claim") {
-            return "NFT Claim";
-        }
         if (st === "nft init") {
             return "NFT Holding Init";
         }
         if (st === "nft") {
-            return "NFT Transfer";
+            if (item.isIncoming === true || det.indexOf("receive") === 0)
+                return "Receive";
+            if (det.indexOf("claim") === 0)
+                return "Claim";
+            return "Transfer";
         }
         if (st === "channel bridge" || det.indexOf("channel deposit") !== -1 || det.indexOf("channel bridge") !== -1) {
             return "L1 → LEZ Deposit";
@@ -233,8 +244,6 @@ Item {
     function statusColor(status) {
         if (status === "Pending")
             return theme.accentOrange;
-        if (status === "NFT Claim")
-            return theme.statusSuccess;
         if (status === "NFT" || status === "NFT Init")
             return theme.accentCyan;
         if (status === "Channel Bridge")
@@ -790,7 +799,7 @@ Item {
                                             if (bStr.indexOf("Drop") !== -1 || bStr.indexOf("Failed") !== -1 || modelData.isFailed === true) {
                                                 return theme.textMuted;
                                             }
-                                            return (modelData.isIncoming || (modelData.status === "NFT Claim" && String(modelData.amount || "").indexOf("+") === 0)) ? theme.statusSuccess : theme.textPrimary;
+                                            return (modelData.isIncoming || (modelData.status === "NFT" && String(modelData.amount || "").indexOf("+") === 0)) ? theme.statusSuccess : theme.textPrimary;
                                         }
                                         font.strikeout: {
                                             var bStr = String(modelData.block || "");
